@@ -23,6 +23,7 @@ DATABASE_URL = os.environ.get(
 )
 
 BIFROST_DB_PASSWORD = os.environ.get("BIFROST_DB_PASSWORD", "")
+MCP_DB_PASSWORD = os.environ.get("MCP_DB_PASSWORD", "")
 
 API_KEY = os.environ.get("API_KEY", "").strip()
 CHAT_TIMEOUT_SECONDS = float(os.environ.get("CHAT_TIMEOUT_SECONDS", "180"))
