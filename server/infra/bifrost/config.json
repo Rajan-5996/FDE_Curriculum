@@ -14,52 +14,30 @@
     "enforce_auth_on_inference": true
   },
   "providers": {
-    "groq": {
+    "openrouter": {
       "keys": [
         {
-          "name": "groq-key-1",
-          "value": "env.GROQ_API_KEY_1",
+          "name": "openrouter-key-1",
+          "value": "env.OPENROUTER_API_KEY",
           "models": [
-            "openai/gpt-oss-120b"
+            "openrouter/free",
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free"
           ],
-          "weight": 0.5
-        },
-        {
-          "name": "groq-key-2",
-          "value": "env.GROQ_API_KEY_2",
-          "models": [
-            "openai/gpt-oss-120b"
-          ],
-          "weight": 0.5
+          "weight": 1.0
         }
       ],
       "network_config": {
-        "default_request_timeout_in_seconds": 60,
-        "max_retries": 2
-      }
-    },
-    "gemini": {
-      "keys": [
-        {
-          "name": "gemini-key-1",
-          "value": "env.GEMINI_API_KEY_1",
-          "models": [
-            "gemini-3.5-flash-lite"
-          ],
-          "weight": 0.5
-        },
-        {
-          "name": "gemini-key-2",
-          "value": "env.GEMINI_API_KEY_2",
-          "models": [
-            "gemini-3.5-flash-lite"
-          ],
-          "weight": 0.5
+        "base_url": "https://openrouter.ai/api",
+        "default_request_timeout_in_seconds": 120,
+        "max_retries": 1
+      },
+      "custom_provider_config": {
+        "base_provider_type": "openai",
+        "allowed_requests": {
+          "chat_completion": true,
+          "chat_completion_stream": true
         }
-      ],
-      "network_config": {
-        "default_request_timeout_in_seconds": 60,
-        "max_retries": 2
       }
     },
     "local-qwen": {
@@ -255,20 +233,21 @@
     "routing_rules": [
       {
         "name": "default-route",
-        "description": "Default: Groq, then Gemini, then local Qwen",
+        "description": "Default: OpenRouter auto free router, then gemma-4-31b:free, glm-5.3:free, then local Qwen",
         "enabled": true,
         "cel_expression": "true",
         "priority": 100,
         "scope": "global",
         "targets": [
           {
-            "provider": "groq",
-            "model": "openai/gpt-oss-120b",
+            "provider": "openrouter",
+            "model": "openrouter/free",
             "weight": 1.0
           }
         ],
         "fallbacks": [
-          "gemini/gemini-3.5-flash-lite",
+          "openrouter/google/gemma-4-31b-it:free",
+          "openrouter/z-ai/glm-5.3:free",
           "local-qwen/qwen"
         ]
       }
@@ -287,19 +266,11 @@
         "is_active": true,
         "provider_configs": [
           {
-            "provider": "groq",
+            "provider": "openrouter",
             "allowed_models": [
-              "openai/gpt-oss-120b"
-            ],
-            "key_ids": [
-              "*"
-            ],
-            "weight": 1
-          },
-          {
-            "provider": "gemini",
-            "allowed_models": [
-              "gemini-3.5-flash-lite"
+              "openrouter/free",
+              "google/gemma-4-31b-it:free",
+              "z-ai/glm-5.3:free"
             ],
             "key_ids": [
               "*"

@@ -40,6 +40,7 @@ from deepagents import (
     create_deep_agent,
     register_harness_profile,
 )
+from langchain.agents.middleware import ClearToolUsesEdit, ContextEditingMiddleware
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -65,6 +66,11 @@ register_harness_profile(
         base_system_prompt="",
     ),
 )
+
+# Tool-result trimming: once the request passes this many tokens, older tool outputs are replaced by a
+# placeholder; the newest `TOOL_RESULTS_KEPT` stay. Tool results here are small, so it rarely fires.
+TOOL_TRIM_TRIGGER_TOKENS = 4000
+TOOL_RESULTS_KEPT = 3
 
 DENY_ALL_FILES = [FilesystemPermission(operations=["read", "write"], paths=["/**"], mode="deny")]
 CUSTOMER_HEADER = "x-mcp-customer-id"
@@ -135,6 +141,11 @@ def build_agent(llm, system_prompt: str, tools: list[Any], name: str):
         system_prompt=system_prompt,
         permissions=DENY_ALL_FILES,
         response_format=ToolStrategy(WorkerOutput),
+        middleware=[
+            ContextEditingMiddleware(
+                edits=[ClearToolUsesEdit(trigger=TOOL_TRIM_TRIGGER_TOKENS, keep=TOOL_RESULTS_KEPT)]
+            )
+        ],
         name=name,
     )
 
