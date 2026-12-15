@@ -9,3 +9,4 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     service: str
     gateway: Literal["up", "down"]
+    models: Literal["loaded", "not_loaded"]

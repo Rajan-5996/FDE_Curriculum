@@ -1,0 +1,89 @@
+name: module-10
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/module-10
+
+services:
+  bifrost:
+    image: maximhq/bifrost:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./server/infra/bifrost/config.json:/app/data/config.json
+    env_file: ./server/infra/bifrost/.env
+    environment:
+      APP_PORT: "8080"
+      APP_HOST: 0.0.0.0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+        required: false
+    networks: [backend]
+    restart: unless-stopped
+
+  mcp-server:
+    build: ./mcp-server
+    env_file: ./mcp-server/.env
+    environment:
+      <<: *database-url
+      MCP_HOST: 0.0.0.0
+    expose:
+      - "8100"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+        required: false
+    networks: [backend]
+    restart: unless-stopped
+
+  migrate:
+    profiles: [full]
+    build: ./server
+    image: module-10-server
+    command: ["alembic", "upgrade", "head"]
+    env_file: ./server/.env
+    environment:
+      <<: *database-url
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [backend]
+    restart: "no"
+
+  server:
+    profiles: [full]
+    build: ./server
+    image: module-10-server
+    env_file: ./server/.env
+    environment:
+      <<: *database-url
+      BIFROST_URL: http://bifrost:8080
+      API_HOST: 0.0.0.0
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./server/src/module_10/models:/app/src/module_10/models:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      bifrost:
+        condition: service_healthy
+      mcp-server:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/agent/v1/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks: [backend]
+    restart: unless-stopped
+
+networks:
+  backend:
+    name: module-10-net

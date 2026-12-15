@@ -1,5 +1,6 @@
 {
   "$schema": "https://www.getbifrost.ai/schema",
+  "source_of_truth": "config.json",
   "client": {
     "drop_excess_requests": false,
     "initial_pool_size": 300,
@@ -19,7 +20,7 @@
           "name": "groq-key-1",
           "value": "env.GROQ_API_KEY_1",
           "models": [
-            "llama-3.3-70b-versatile"
+            "openai/gpt-oss-120b"
           ],
           "weight": 0.5
         },
@@ -27,7 +28,7 @@
           "name": "groq-key-2",
           "value": "env.GROQ_API_KEY_2",
           "models": [
-            "llama-3.3-70b-versatile"
+            "openai/gpt-oss-120b"
           ],
           "weight": 0.5
         }
@@ -43,7 +44,7 @@
           "name": "gemini-key-1",
           "value": "env.GEMINI_API_KEY_1",
           "models": [
-            "gemini-2.5-flash"
+            "gemini-3.5-flash-lite"
           ],
           "weight": 0.5
         },
@@ -51,7 +52,7 @@
           "name": "gemini-key-2",
           "value": "env.GEMINI_API_KEY_2",
           "models": [
-            "gemini-2.5-flash"
+            "gemini-3.5-flash-lite"
           ],
           "weight": 0.5
         }
@@ -262,12 +263,12 @@
         "targets": [
           {
             "provider": "groq",
-            "model": "llama-3.3-70b-versatile",
+            "model": "openai/gpt-oss-120b",
             "weight": 1.0
           }
         ],
         "fallbacks": [
-          "gemini/gemini-2.5-flash",
+          "gemini/gemini-3.5-flash-lite",
           "local-qwen/qwen"
         ]
       }
@@ -288,7 +289,7 @@
           {
             "provider": "groq",
             "allowed_models": [
-              "llama-3.3-70b-versatile"
+              "openai/gpt-oss-120b"
             ],
             "key_ids": [
               "*"
@@ -298,7 +299,7 @@
           {
             "provider": "gemini",
             "allowed_models": [
-              "gemini-2.5-flash"
+              "gemini-3.5-flash-lite"
             ],
             "key_ids": [
               "*"

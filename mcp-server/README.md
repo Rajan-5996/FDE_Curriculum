@@ -29,14 +29,14 @@ The tables (`orders`, `refunds`, `policy`, `faq`, `tickets`, `customers`, `mcp_c
 ## Run
 
 ```bash
-uv run mcp-server        # http://0.0.0.0:8100/mcp
+uv run mcp-server        # http://127.0.0.1:8100/mcp (in Docker Compose it runs inside the network)
 ```
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | SQLAlchemy URL, same database as `server` |
 | `MCP_AUTH_TOKEN` | Fixed bearer token every caller must send, at least 32 characters |
-| `MCP_HOST`, `MCP_PORT` | Bind address, default `127.0.0.1:8100`. `.env.example` sets `0.0.0.0` so the gateway container can reach it through `host.docker.internal` |
+| `MCP_HOST`, `MCP_PORT` | Bind address, default `127.0.0.1:8100`. Docker Compose sets `0.0.0.0` inside the container; the port is not published on your machine |
 
 ## Authentication
 

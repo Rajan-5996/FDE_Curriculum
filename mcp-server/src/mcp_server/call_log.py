@@ -54,7 +54,7 @@ def record(
                     client_ip=client_ip,
                 )
             )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("could not write mcp_call_logs row")
 
 

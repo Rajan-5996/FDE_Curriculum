@@ -16,10 +16,14 @@ def _csv(name: str) -> list[str]:
     return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
 
 
-# Origins allowed by CORS, comma-separated in .env. Empty means no cross-origin access.
 CORS_ORIGINS = _csv("CORS_ORIGINS")
 
-# SQLAlchemy URL for the app database (psycopg 3 driver).
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://postgres:root@localhost:5432/module-10"
 )
+
+BIFROST_DB_PASSWORD = os.environ.get("BIFROST_DB_PASSWORD", "")
+
+API_KEY = os.environ.get("API_KEY", "").strip()
+CHAT_TIMEOUT_SECONDS = float(os.environ.get("CHAT_TIMEOUT_SECONDS", "180"))
+THREAD_LOCK_WAIT_SECONDS = float(os.environ.get("THREAD_LOCK_WAIT_SECONDS", "30"))
