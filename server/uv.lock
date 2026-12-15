@@ -1227,6 +1227,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "deepagents" },
     { name = "fastapi" },
     { name = "huggingface-hub" },
@@ -1238,6 +1239,7 @@ dependencies = [
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "psycopg", extra = ["binary", "pool"] },
+    { name = "pyjwt" },
     { name = "python-dotenv" },
     { name = "requests" },
     { name = "sqlalchemy" },
@@ -1248,6 +1250,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "deepagents", specifier = ">=0.7.53" },
     { name = "fastapi", specifier = ">=0.168.1" },
     { name = "huggingface-hub", specifier = ">=2.7.0" },
@@ -1259,6 +1262,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.10" },
+    { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },

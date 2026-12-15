@@ -47,6 +47,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 
 from module_10.agent.config import load_worker_config
+from module_10.agent.core.approvals import interrupt_on_for
 from module_10.agent.core.output import Usage, WorkerOutput
 from module_10.agent.core.state import AgentState
 from module_10.agent.system_prompt import SYSTEM_PROMPT
@@ -146,6 +147,7 @@ def build_agent(llm, system_prompt: str, tools: list[Any], name: str):
                 edits=[ClearToolUsesEdit(trigger=TOOL_TRIM_TRIGGER_TOKENS, keep=TOOL_RESULTS_KEPT)]
             )
         ],
+        interrupt_on=interrupt_on_for(tools),
         name=name,
     )
 

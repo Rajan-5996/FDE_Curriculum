@@ -27,7 +27,7 @@ services:
     build: ./mcp-server
     env_file: ./mcp-server/.env
     environment:
-      <<: *database-url
+      DATABASE_URL: postgresql+psycopg://mcp:${MCP_DB_PASSWORD}@host.docker.internal:5432/module-10
       MCP_HOST: 0.0.0.0
     expose:
       - "8100"

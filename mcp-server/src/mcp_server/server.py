@@ -85,6 +85,17 @@ def order_status(ctx: Context, order_id: str = "") -> dict:
     return db.order_status(customer_id(ctx), order_id)
 
 
+@mcp.tool()
+@logged
+def request_refund(order_id: str, reason: str, ctx: Context) -> dict:
+    """Create the refund for an eligible order. WRITES to the database.
+
+    The agent pauses for a human to approve this call before it runs; call it only after
+    check_eligibility said the order is eligible. Eligibility is checked again here.
+    """
+    return db.request_refund(customer_id(ctx), order_id, reason)
+
+
 STOP = set("a an the is are can i my of to for do does what how in on it be if you".split())
 
 
