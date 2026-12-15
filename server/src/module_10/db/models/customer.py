@@ -15,3 +15,4 @@ class Customer(Base):
 
     orders: Mapped[list["Order"]] = relationship(back_populates="customer")  # noqa: F821
     refunds: Mapped[list["Refund"]] = relationship(back_populates="customer")  # noqa: F821
+    user: Mapped["User | None"] = relationship(back_populates="customer", uselist=False)  # noqa: F821

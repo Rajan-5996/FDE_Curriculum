@@ -13,6 +13,8 @@ from module_10.agent.graph import build_graph
 from module_10.agent.inference import load_models
 from module_10.agent.nodes.worker import load_gateway_tools
 from module_10.agent.core.persistence import open_persistence
+from module_10.api.approvals.approval_route import approval_routes
+from module_10.api.auth.auth_route import auth_routes
 from module_10.api.chat.chat_route import chat_routes
 from module_10.api.health.health_route import health_routes
 from module_10.config import CORS_ORIGINS
@@ -23,7 +25,7 @@ API_PREFIX = "/api/agent/v1"
 DOCS_URL = f"{API_PREFIX}/docs"
 OPENAPI_URL = f"{API_PREFIX}/openapi.json"
 
-ROUTE_MODULES = [health_routes, chat_routes]
+ROUTE_MODULES = [health_routes, auth_routes, chat_routes, approval_routes]
 
 assert_routes_guarded(ROUTE_MODULES)
 
