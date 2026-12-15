@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from sqlalchemy import MetaData, Table, create_engine, func, insert, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from mcp_server.config import DATABASE_URL
 
@@ -70,6 +71,50 @@ def eligibility(order_id: str, customer_id: str) -> dict:
     manager_limit = float(rule[0]["manager_approval_above_inr"])
     approver = "Manager" if out["amount_inr"] > manager_limit else "Support lead"
     return {**out, "code": "eligible", "approver": approver}
+
+
+def request_refund(customer_id: str, order_id: str, reason: str) -> dict:
+    """Create the refund row for an order. Runs only after a person approved it in the agent.
+
+    Eligibility is checked again here, so a stale or edited approval can never refund an order
+    that the rules do not allow. Returns the check result unchanged when the order is not eligible.
+    """
+    check = eligibility(order_id, customer_id)
+    if check["code"] != "eligible":
+        return {"created": False, **check}
+    r = table("refunds")
+    reason = reason.strip() or "Customer request"
+    for _ in range(3):  # two requests at once can pick the same id; the primary key rejects one
+        last = fetch(
+            select(r.c.refund_id)
+            .order_by(func.length(r.c.refund_id).desc(), r.c.refund_id.desc())
+            .limit(1)
+        )
+        refund_id = f"R{(int(last[0]['refund_id'][1:]) if last else 0) + 1:03}"
+        try:
+            with engine().begin() as con:
+                con.execute(
+                    insert(r).values(
+                        refund_id=refund_id,
+                        order_id=order_id,
+                        customer_id=customer_id,
+                        amount_inr=check["amount_inr"],
+                        status="Processing",
+                        requested_on=today(),
+                        decided_by="Human approval",
+                        reason=reason,
+                    )
+                )
+        except IntegrityError:
+            continue
+        return {
+            "created": True,
+            "refund_id": refund_id,
+            "order_id": order_id,
+            "amount_inr": check["amount_inr"],
+            "status": "Processing",
+        }
+    raise RuntimeError("could not allocate a refund id")
 
 
 def refund_status(customer_id: str, order_id: str = "") -> dict:

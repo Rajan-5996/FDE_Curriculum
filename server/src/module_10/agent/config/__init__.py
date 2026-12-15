@@ -79,11 +79,20 @@ def load_worker_config() -> WorkerConfig:
 @dataclass(frozen=True)
 class ToolRegistryConfig:
     tools: dict[str, list[str]]
+    approval_tools: tuple[str, ...] = ()
 
 
 def load_tool_registry_config(intents: set[str] | None = None) -> ToolRegistryConfig:
     raw = _read("tool_registry.config")
-    config = ToolRegistryConfig(tools={k: list(v) for k, v in raw.get("tools", {}).items()})
+    config = ToolRegistryConfig(
+        tools={k: list(v) for k, v in raw.get("tools", {}).items()},
+        approval_tools=tuple(raw.get("approval", {}).get("tools", [])),
+    )
     if intents is not None and (unknown := set(config.tools) - intents):
         raise ValueError(f"tool_registry.config lists unknown intents: {sorted(unknown)}")
+    offered = {name for names in config.tools.values() for name in names}
+    if unused := set(config.approval_tools) - offered:
+        raise ValueError(
+            f"tool_registry.config [approval] lists tools no intent offers (typo?): {sorted(unused)}"
+        )
     return config

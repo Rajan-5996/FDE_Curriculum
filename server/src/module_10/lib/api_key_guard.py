@@ -16,3 +16,4 @@ async def require_api_key(
     token = credentials.credentials if credentials else ""
     if not API_KEY or not hmac.compare_digest(token.encode(), API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized")
+
