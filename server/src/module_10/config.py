@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 BIFROST_URL = os.environ.get("BIFROST_URL", "http://localhost:8080").rstrip("/")
-BIFROST_MODEL = os.environ.get("BIFROST_MODEL", "groq/llama-3.3-70b-versatile")
+BIFROST_MODEL = os.environ.get("BIFROST_MODEL", "openrouter/openrouter/free")
 BIFROST_API_KEY = os.environ.get("BIFROST_API_KEY", "not-needed")
 
 
