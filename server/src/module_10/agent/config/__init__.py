@@ -32,7 +32,9 @@ class WorkerConfig:
     max_tokens: int
     temperature: float
     request_timeout_seconds: float
-    history_messages: int
+    keep_recent_messages: int
+    compress_after_messages: int
+    summary_max_tokens: int
     recursion_limit: int
     intent_notes: dict[str, str] = field(default_factory=dict)
 
@@ -66,7 +68,9 @@ def load_worker_config() -> WorkerConfig:
         max_tokens=int(gen["max_tokens"]),
         temperature=float(gen["temperature"]),
         request_timeout_seconds=float(gen["request_timeout_seconds"]),
-        history_messages=int(gen["history_messages"]),
+        keep_recent_messages=int(raw["context"]["keep_recent_messages"]),
+        compress_after_messages=int(raw["context"]["compress_after_messages"]),
+        summary_max_tokens=int(raw["context"]["summary_max_tokens"]),
         recursion_limit=int(raw["agent"]["recursion_limit"]),
         intent_notes=dict(raw.get("intent_notes", {})),
     )

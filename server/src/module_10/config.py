@@ -26,3 +26,4 @@ BIFROST_DB_PASSWORD = os.environ.get("BIFROST_DB_PASSWORD", "")
 
 API_KEY = os.environ.get("API_KEY", "").strip()
 CHAT_TIMEOUT_SECONDS = float(os.environ.get("CHAT_TIMEOUT_SECONDS", "180"))
+THREAD_LOCK_WAIT_SECONDS = float(os.environ.get("THREAD_LOCK_WAIT_SECONDS", "30"))

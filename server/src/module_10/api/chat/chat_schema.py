@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from module_10.agent.core.output import Status, Usage
+
 ID_PATTERN = r"^[A-Za-z0-9_-]+$"
 
 
@@ -16,3 +18,8 @@ class ChatResponse(BaseModel):
     intent_confidence: float
     skill: str
     tools: list[str]
+    status: Status
+    order_id: str | None = None
+    ticket_id: str | None = None
+    amount_inr: float | None = None
+    usage: Usage

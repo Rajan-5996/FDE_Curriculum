@@ -21,4 +21,6 @@ async def orchestrator(state: AgentState, config: RunnableConfig) -> dict:
         "skill_prompt": "",
         "tools": [],
         "reply": "",
+        "output": {},
+        "usage": {},
     }

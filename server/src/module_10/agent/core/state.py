@@ -15,3 +15,6 @@ class AgentState(MessagesState):
     skill_prompt: str
     tools: list[str]
     reply: str
+    output: dict
+    usage: dict
+    summary: str

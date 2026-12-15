@@ -16,6 +16,18 @@ File access is blocked, in layers (the library does not allow removing its file 
 1. the file and sub-agent tool names are excluded, so the model is never offered them;
 2. a deny-all permission rule for read and write on every path rejects any such call anyway;
 3. no disk backend is given, so the agent only has an empty in-memory state, never real files.
+
+Output: the agent must finish with a fixed structure (`WorkerOutput`: reply, status, order_id,
+ticket_id, amount_inr), returned through a structured-output tool that works with any provider.
+
+Prompt caching: providers cache the longest identical prefix of a request, so the prompt is ordered
+from most to least stable: system prompt (the skill), tools, then the conversation summary, recent
+messages and the new message. Nothing customer-specific goes in the system prompt. Cached tokens are
+reported in `usage` so you can see whether the provider is caching.
+
+Context compression: once a thread holds more than `compress_after_messages` earlier messages, the
+older ones are summarised by the model into `state["summary"]` and removed from the stored messages;
+only the last `keep_recent_messages` stay word for word.
 """
 
 import asyncio
@@ -28,11 +40,13 @@ from deepagents import (
     create_deep_agent,
     register_harness_profile,
 )
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain.agents.structured_output import ToolStrategy
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 
 from module_10.agent.config import load_worker_config
+from module_10.agent.core.output import Usage, WorkerOutput
 from module_10.agent.core.state import AgentState
 from module_10.agent.system_prompt import SYSTEM_PROMPT
 from module_10.config import BIFROST_API_KEY, BIFROST_URL
@@ -54,6 +68,13 @@ register_harness_profile(
 
 DENY_ALL_FILES = [FilesystemPermission(operations=["read", "write"], paths=["/**"], mode="deny")]
 CUSTOMER_HEADER = "x-mcp-customer-id"
+FALLBACK_REPLY = "Sorry, I could not complete that. A human agent will follow up."
+
+SUMMARY_SYSTEM = (
+    "You compress a customer-support chat. Write a short factual summary, at most 120 words, of the "
+    "conversation so far: the order ids, amounts, decisions and tickets that came up, and anything "
+    "still open. No greetings and no advice."
+)
 
 model = ChatOpenAI(
     model=CONFIG.model_name,
@@ -107,12 +128,13 @@ async def _tools_for(names: list[str]) -> list[Any]:
 
 
 def build_agent(llm, system_prompt: str, tools: list[Any], name: str):
-    """A deep agent with exactly these tools and no file access."""
+    """A deep agent with exactly these tools, no file access and a fixed output structure."""
     return create_deep_agent(
         model=llm,
         tools=tools,
         system_prompt=system_prompt,
         permissions=DENY_ALL_FILES,
+        response_format=ToolStrategy(WorkerOutput),
         name=name,
     )
 
@@ -132,31 +154,87 @@ def _system_prompt(state: AgentState) -> str:
     return f"{SYSTEM_PROMPT}\n\n{note}".strip()
 
 
-def _history(state: AgentState) -> list[tuple[str, str]]:
-    earlier = state["messages"][:-1][-CONFIG.history_messages :]
-    return [
-        ("user" if isinstance(m, HumanMessage) else "assistant", m.content)
-        for m in earlier
-        if isinstance(m.content, str) and m.content
+def _text(message) -> str:
+    return message.content if isinstance(message.content, str) else ""
+
+
+def _context(state: AgentState) -> list[tuple[str, str]]:
+    """Summary of old turns (if any), then the recent messages; the new message is added last."""
+    earlier = [m for m in state["messages"][:-1] if _text(m)]
+    recent = earlier[-CONFIG.keep_recent_messages :]
+    out: list[tuple[str, str]] = []
+    if state.get("summary"):
+        out.append(("user", f"Summary of the earlier conversation: {state['summary']}"))
+        out.append(("assistant", "Understood."))
+    out += [("user" if isinstance(m, HumanMessage) else "assistant", _text(m)) for m in recent]
+    return out
+
+
+async def _compress(state: AgentState) -> dict:
+    """Summarise everything but the last few messages once the thread gets long."""
+    earlier = [m for m in state["messages"][:-1] if _text(m)]
+    if len(earlier) <= CONFIG.compress_after_messages:
+        return {}
+    old = earlier[: -CONFIG.keep_recent_messages]
+    transcript = "\n".join(
+        f"{'Customer' if isinstance(m, HumanMessage) else 'Agent'}: {_text(m)}" for m in old
+    )
+    prompt = [
+        ("system", SUMMARY_SYSTEM),
+        ("user", f"Earlier summary: {state.get('summary') or 'none'}\n\nNew messages:\n{transcript}"),
     ]
+    try:
+        reply = await model.bind(max_tokens=CONFIG.summary_max_tokens).ainvoke(prompt)
+    except Exception:
+        return {}
+    summary = _text(reply).strip()
+    if not summary:
+        return {}
+    return {"summary": summary, "messages": [RemoveMessage(id=m.id) for m in old if m.id]}
+
+
+def _usage(messages: list) -> dict:
+    total = Usage()
+    for m in messages:
+        meta = getattr(m, "usage_metadata", None)
+        if not meta:
+            continue
+        total.input_tokens += meta.get("input_tokens", 0)
+        total.output_tokens += meta.get("output_tokens", 0)
+        total.cached_tokens += (meta.get("input_token_details") or {}).get("cache_read", 0)
+    return total.model_dump()
+
+
+def _output(result: dict) -> WorkerOutput:
+    structured = result.get("structured_response")
+    if isinstance(structured, WorkerOutput):
+        return structured
+    text = next(
+        (_text(m) for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m)),
+        FALLBACK_REPLY,
+    )
+    return WorkerOutput(reply=text, status="needs_human")
 
 
 async def worker(state: AgentState) -> dict:
     tools = await _tools_for(state.get("tools", []))
     agent = _get_agent(state["intent"], _system_prompt(state), tools)
     result = await agent.ainvoke(
-        {"messages": [*_history(state), ("user", state["user_message"])]},
+        {"messages": [*_context(state), ("user", state["user_message"])]},
         {
             "configurable": {"customer_id": state["customer_id"]},
             "recursion_limit": CONFIG.recursion_limit,
         },
     )
-    reply = next(
-        (
-            m.content
-            for m in reversed(result["messages"])
-            if isinstance(m, AIMessage) and m.content and not m.tool_calls
-        ),
-        "Sorry, I could not complete that. A human agent will follow up.",
-    )
-    return {"reply": reply, "messages": [AIMessage(reply)]}
+    output = _output(result)
+    update = {
+        "reply": output.reply,
+        "output": output.model_dump(),
+        "usage": _usage(result["messages"]),
+        "messages": [AIMessage(output.reply)],
+    }
+    compressed = await _compress(state)
+    if compressed:
+        update["summary"] = compressed["summary"]
+        update["messages"] = [*compressed["messages"], *update["messages"]]
+    return update
