@@ -315,6 +315,33 @@
             ],
             "weight": 1
           }
+        ],
+        "mcp_configs": [
+          {
+            "mcp_client_name": "refund_agent",
+            "tools_to_execute": [
+              "*"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "mcp": {
+    "client_configs": [
+      {
+        "name": "refund_agent",
+        "connection_type": "http",
+        "connection_string": "env.MCP_REFUND_URL",
+        "auth_type": "headers",
+        "headers": {
+          "Authorization": "env.MCP_REFUND_AUTHORIZATION"
+        },
+        "allowed_extra_headers": [
+          "x-mcp-customer-id"
+        ],
+        "tools_to_execute": [
+          "*"
         ]
       }
     ]

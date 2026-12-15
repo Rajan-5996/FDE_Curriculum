@@ -4,8 +4,9 @@ A refund-support agent. A LangGraph agent talks to LLMs through a Bifrost gatewa
 
 ```
 module-10/
-├── client/    Next.js 16 front end (TypeScript, Tailwind, App Router)
-└── server/    Python back end: API, agent, database, gateway config
+├── client/      Next.js 16 front end (TypeScript, Tailwind, App Router)
+├── server/      Python back end: API, agent, database, gateway config
+└── mcp-server/  MCP server with the agent's tools, same database (see its README)
 ```
 
 ## How it fits together
@@ -137,5 +138,5 @@ Files land in `server/src/module_10/models/<name>/` and the download resumes if 
 - The gateway config (routing rules, virtual keys, auth, guardrails) was written from the Bifrost docs and has not been run end to end.
 - Bifrost guardrails (PII, secrets, prompt injection) are documented as enterprise-only. The open-source image may ignore them or fail to start with that block; remove `guardrails_config` from `config.json` if so.
 - Bifrost does not run models. Nothing serves the local Qwen model yet, so the last fallback has no backend.
-- The skills in `agent/skills/` reference tools (`check_eligibility`, `refund_status`, `order_status`, `search_policy`, `create_ticket`) that are not implemented yet. The graph currently has a single chat node.
+- The tools the skills call now live in `mcp-server/`, but the agent graph does not connect to it yet. The graph currently has a single chat node.
 - The client is still the default Next.js starter page.
