@@ -145,7 +145,7 @@ def main() -> int:
             else:
                 print(f"[skip] {spec.name}: complete")
             manifest[spec.name] = manifest_entry(spec, folder, plan)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             print(f"[fail] {spec.name}: {error}", file=sys.stderr)
             failed.append(spec.name)
 

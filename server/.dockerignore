@@ -1,0 +1,7 @@
+.venv
+.env
+.env.example
+__pycache__/
+*.py[oc]
+infra
+src/module_10/models

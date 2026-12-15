@@ -1,4 +1,3 @@
-# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -6,15 +5,11 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
 .venv
 
-# Downloaded models
 src/module_10/models/
 
-# Bifrost persisted data
 infra/bifrost/data/
 infra/bifrost/.env
 
-# Local env
 .env

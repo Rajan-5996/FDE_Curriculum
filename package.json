@@ -1,0 +1,17 @@
+{
+  "name": "module-10",
+  "private": true,
+  "description": "Refund agent: gateway and MCP server in Docker, agent API and client from source",
+  "scripts": {
+    "start:dev": "npm run migrate && docker compose up -d --build --wait bifrost mcp-server && concurrently -k -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "start": "docker compose --profile full up -d --build --wait && npm run dev:client",
+    "stop": "docker compose --profile full down",
+    "logs": "docker compose logs -f",
+    "migrate": "cd server && uv run alembic upgrade head",
+    "dev:server": "cd server && uv run python main.py",
+    "dev:client": "npm --prefix client run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

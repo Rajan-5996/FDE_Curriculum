@@ -4,9 +4,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-# Strict policy for a JSON API: nothing may be loaded or framed.
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-# Swagger UI loads its assets from jsDelivr and runs an inline script.
 DOCS_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -17,7 +15,7 @@ DOCS_CSP = (
 HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "X-XSS-Protection": "0",  # legacy auditor is harmful; helmet disables it too
+    "X-XSS-Protection": "0",
     "X-DNS-Prefetch-Control": "off",
     "X-Download-Options": "noopen",
     "X-Permitted-Cross-Domain-Policies": "none",

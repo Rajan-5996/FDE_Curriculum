@@ -1,32 +1,25 @@
-"""Minimal LangGraph app: START -> chat -> END.
+"""LangGraph app: START -> orchestrator -> intent_router -> worker -> END."""
 
-Run: uv run python -m module_10.agent.graph "your question"
-"""
+from langgraph.graph import END, START, StateGraph
 
-import sys
-
-from langgraph.graph import END, START, MessagesState, StateGraph
-
-from module_10.agent.nodes import chat
+from module_10.agent.nodes import intent_router, orchestrator, worker
+from module_10.agent.core.state import AgentState
 
 
-def build_graph():
-    """Assemble and compile the graph."""
-    builder = StateGraph(MessagesState)
-    builder.add_node("chat", chat)
-    builder.add_edge(START, "chat")
-    builder.add_edge("chat", END)
-    return builder.compile()
+def build_graph(checkpointer=None, store=None):
+    """Compile the graph. Pass the Postgres checkpointer and store from `open_persistence()`.
+
+    With a checkpointer, every run needs `config={"configurable": {"thread_id": ...}}`.
+    """
+    builder = StateGraph(AgentState)
+    builder.add_node("orchestrator", orchestrator)
+    builder.add_node("intent_router", intent_router)
+    builder.add_node("worker", worker)
+    builder.add_edge(START, "orchestrator")
+    builder.add_edge("orchestrator", "intent_router")
+    builder.add_edge("intent_router", "worker")
+    builder.add_edge("worker", END)
+    return builder.compile(checkpointer=checkpointer, store=store)
 
 
 graph = build_graph()
-
-
-def main() -> None:
-    question = " ".join(sys.argv[1:]) or "Say hello in one sentence."
-    result = graph.invoke({"messages": [("user", question)]})
-    print(result["messages"][-1].content)
-
-
-if __name__ == "__main__":
-    main()
