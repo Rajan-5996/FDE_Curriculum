@@ -9,4 +9,5 @@ async def post_chat(body: ChatRequest, request: Request) -> ChatResponse:
     graph = getattr(request.app.state, "graph", None)
     if graph is None or not models.ready:
         raise HTTPException(status_code=503, detail="The agent is not ready")
-    return await chat_service.chat(graph, body)
+    # The customer comes from the login (request.state.user), never from the request body.
+    return await chat_service.chat(graph, body, request.state.user.customer_id)

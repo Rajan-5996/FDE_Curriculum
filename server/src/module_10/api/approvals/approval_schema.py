@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -12,6 +13,10 @@ class DecisionRequest(BaseModel):
     message: str = Field(default="", max_length=500, description="Why it was rejected (optional)")
 
 
-class PendingResponse(BaseModel):
+class PendingItem(BaseModel):
+    """One conversation that is paused until an admin approves or rejects a tool call."""
+
+    customer_id: str
     thread_id: str
+    waiting_since: datetime | None = None
     pending: list[PendingAction]

@@ -1,13 +1,9 @@
-from typing import Annotated
-
-from fastapi import HTTPException, Path, Request
+from fastapi import HTTPException, Request
 
 from module_10.agent.inference import models
 from module_10.api.approvals import approval_service
-from module_10.api.approvals.approval_schema import DecisionRequest, PendingResponse
-from module_10.api.chat.chat_schema import ID_PATTERN, ChatResponse
-
-IdPath = Annotated[str, Path(min_length=1, max_length=64, pattern=ID_PATTERN)]
+from module_10.api.approvals.approval_schema import DecisionRequest, PendingItem
+from module_10.api.chat.chat_schema import ChatResponse
 
 
 def _graph(request: Request):
@@ -17,8 +13,9 @@ def _graph(request: Request):
     return graph
 
 
-async def get_pending(customer_id: IdPath, thread_id: IdPath, request: Request) -> PendingResponse:
-    return await approval_service.pending(_graph(request), customer_id, thread_id)
+async def get_pending(request: Request) -> list[PendingItem]:
+    # Whose approvals to show comes from the login (request.state.user), never from the URL.
+    return await approval_service.list_pending(_graph(request), request.state.user)
 
 
 async def post_decision(body: DecisionRequest, request: Request) -> ChatResponse:

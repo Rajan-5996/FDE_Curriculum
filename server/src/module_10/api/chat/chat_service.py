@@ -70,16 +70,16 @@ def to_response(thread_id: str, result: dict, pending: list[dict] | None = None)
     )
 
 
-async def chat(graph: Any, body: ChatRequest) -> ChatResponse:
+async def chat(graph: Any, body: ChatRequest, customer_id: str) -> ChatResponse:
     thread_id = body.thread_id or uuid.uuid4().hex
-    thread_key = f"{body.customer_id}:{thread_id}"
+    thread_key = f"{customer_id}:{thread_id}"
 
     async def run() -> dict | ChatResponse:
         state = await chat_repo.thread_state(graph, thread_key)
         if waiting := pending_requests(state.interrupts):
             # The thread is paused on a person's decision: a new message must not start a new run.
             return to_response(thread_id, state.values, waiting)
-        return await chat_repo.run_graph(graph, body.message, body.customer_id, thread_key)
+        return await chat_repo.run_graph(graph, body.message, customer_id, thread_key)
 
     result = await guarded(thread_key, run)
     return result if isinstance(result, ChatResponse) else to_response(thread_id, result)

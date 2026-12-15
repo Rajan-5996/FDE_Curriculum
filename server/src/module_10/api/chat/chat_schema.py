@@ -11,7 +11,6 @@ ChatStatus = Status | Literal["pending_approval"]
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    customer_id: str = Field(min_length=1, max_length=64, pattern=ID_PATTERN)
     thread_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=ID_PATTERN)
 
 
