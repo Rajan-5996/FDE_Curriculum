@@ -1,0 +1,25 @@
+"""Settings loaded from the project-root .env file."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+BIFROST_URL = os.environ.get("BIFROST_URL", "http://localhost:8080").rstrip("/")
+BIFROST_MODEL = os.environ.get("BIFROST_MODEL", "groq/llama-3.3-70b-versatile")
+BIFROST_API_KEY = os.environ.get("BIFROST_API_KEY", "not-needed")
+
+
+def _csv(name: str) -> list[str]:
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+# Origins allowed by CORS, comma-separated in .env. Empty means no cross-origin access.
+CORS_ORIGINS = _csv("CORS_ORIGINS")
+
+# SQLAlchemy URL for the app database (psycopg 3 driver).
+DATABASE_URL = os.environ.get(
+    "DATABASE_URL", "postgresql+psycopg://postgres:root@localhost:5432/module-10"
+)

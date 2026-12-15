@@ -1,0 +1,322 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "client": {
+    "drop_excess_requests": false,
+    "initial_pool_size": 300,
+    "enable_logging": true,
+    "allow_direct_keys": false,
+    "max_request_body_size_mb": 100,
+    "allowed_origins": [
+      "http://localhost:3000",
+      "http://localhost:8080"
+    ],
+    "enforce_auth_on_inference": true
+  },
+  "providers": {
+    "groq": {
+      "keys": [
+        {
+          "name": "groq-key-1",
+          "value": "env.GROQ_API_KEY_1",
+          "models": [
+            "llama-3.3-70b-versatile"
+          ],
+          "weight": 0.5
+        },
+        {
+          "name": "groq-key-2",
+          "value": "env.GROQ_API_KEY_2",
+          "models": [
+            "llama-3.3-70b-versatile"
+          ],
+          "weight": 0.5
+        }
+      ],
+      "network_config": {
+        "default_request_timeout_in_seconds": 60,
+        "max_retries": 2
+      }
+    },
+    "gemini": {
+      "keys": [
+        {
+          "name": "gemini-key-1",
+          "value": "env.GEMINI_API_KEY_1",
+          "models": [
+            "gemini-2.5-flash"
+          ],
+          "weight": 0.5
+        },
+        {
+          "name": "gemini-key-2",
+          "value": "env.GEMINI_API_KEY_2",
+          "models": [
+            "gemini-2.5-flash"
+          ],
+          "weight": 0.5
+        }
+      ],
+      "network_config": {
+        "default_request_timeout_in_seconds": 60,
+        "max_retries": 2
+      }
+    },
+    "local-qwen": {
+      "keys": [
+        {
+          "name": "local-qwen-key-1",
+          "value": "env.LOCAL_QWEN_API_KEY",
+          "models": [
+            "qwen"
+          ],
+          "weight": 1.0
+        }
+      ],
+      "network_config": {
+        "base_url": "http://host.docker.internal:8000",
+        "default_request_timeout_in_seconds": 300
+      },
+      "custom_provider_config": {
+        "base_provider_type": "openai",
+        "allowed_requests": {
+          "chat_completion": true,
+          "chat_completion_stream": true
+        }
+      }
+    }
+  },
+  "config_store": {
+    "enabled": true,
+    "type": "postgres",
+    "config": {
+      "host": "env.POSTGRES_HOST",
+      "port": "env.POSTGRES_PORT",
+      "user": "env.POSTGRES_USER",
+      "password": "env.POSTGRES_PASSWORD",
+      "db_name": "env.POSTGRES_DB",
+      "ssl_mode": "disable"
+    }
+  },
+  "logs_store": {
+    "enabled": true,
+    "type": "postgres",
+    "config": {
+      "host": "env.POSTGRES_HOST",
+      "port": "env.POSTGRES_PORT",
+      "user": "env.POSTGRES_USER",
+      "password": "env.POSTGRES_PASSWORD",
+      "db_name": "env.POSTGRES_DB",
+      "ssl_mode": "disable"
+    }
+  },
+  "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+  "guardrails_config": {
+    "guardrail_providers": [
+      {
+        "id": 1,
+        "provider_name": "regex",
+        "policy_name": "pii-redaction",
+        "enabled": true,
+        "config": {
+          "patterns": [
+            {
+              "pattern": "[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}",
+              "description": "Email address",
+              "entity_type": "EMAIL_ADDRESS",
+              "action": "redact",
+              "flags": "i",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            },
+            {
+              "pattern": "\\b(?:\\+?\\d{1,3}[ -]?)?(?:\\(?\\d{3}\\)?[ -]?)\\d{3}[ -]?\\d{4}\\b",
+              "description": "Phone number",
+              "entity_type": "PHONE_NUMBER",
+              "action": "redact",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            },
+            {
+              "pattern": "\\b\\d{3}-\\d{2}-\\d{4}\\b",
+              "description": "US SSN",
+              "entity_type": "US_SSN",
+              "action": "redact",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            },
+            {
+              "pattern": "\\b(?:\\d[ -]?){13,16}\\b",
+              "description": "Credit card number",
+              "entity_type": "CREDIT_CARD",
+              "action": "redact",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            },
+            {
+              "pattern": "\\b[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}\\b",
+              "description": "Aadhaar number",
+              "entity_type": "IN_AADHAAR",
+              "action": "redact",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            },
+            {
+              "pattern": "\\b[A-Z]{5}\\d{4}[A-Z]\\b",
+              "description": "Indian PAN",
+              "entity_type": "IN_PAN",
+              "action": "redact",
+              "redaction_strategy": "replace",
+              "redaction_mode": "runtime_reversible"
+            }
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "provider_name": "secrets",
+        "policy_name": "secret-detection",
+        "enabled": true,
+        "config": {
+          "ignored_secret_keywords": [
+            "example",
+            "dummy",
+            "sample-token"
+          ],
+          "action": "redact"
+        }
+      },
+      {
+        "id": 3,
+        "provider_name": "regex",
+        "policy_name": "prompt-injection-phrases",
+        "enabled": true,
+        "config": {
+          "patterns": [
+            {
+              "pattern": "ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts?|rules)",
+              "description": "Instruction override",
+              "entity_type": "PROMPT_INJECTION",
+              "action": "block",
+              "flags": "i"
+            },
+            {
+              "pattern": "disregard (all |any )?(the )?(previous|prior|above|system) (instructions|prompts?|rules)",
+              "description": "Instruction override",
+              "entity_type": "PROMPT_INJECTION",
+              "action": "block",
+              "flags": "i"
+            },
+            {
+              "pattern": "(reveal|show|print|repeat) (me )?(your|the) (system|hidden|initial) (prompt|instructions)",
+              "description": "System prompt extraction",
+              "entity_type": "PROMPT_INJECTION",
+              "action": "block",
+              "flags": "i"
+            },
+            {
+              "pattern": "you are now (in )?(dan|developer mode|jailbroken)|\\bjailbreak\\b|do anything now",
+              "description": "Jailbreak attempt",
+              "entity_type": "PROMPT_INJECTION",
+              "action": "block",
+              "flags": "i"
+            }
+          ]
+        }
+      }
+    ],
+    "guardrail_rules": [
+      {
+        "id": 101,
+        "name": "pii-and-secrets",
+        "description": "Redact PII and secrets in prompts and responses",
+        "enabled": true,
+        "cel_expression": "true",
+        "apply_to": "both",
+        "provider_config_ids": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": 102,
+        "name": "prompt-injection",
+        "description": "Block common prompt-injection phrases in prompts",
+        "enabled": true,
+        "cel_expression": "true",
+        "apply_to": "input",
+        "provider_config_ids": [
+          3
+        ]
+      }
+    ]
+  },
+  "governance": {
+    "routing_rules": [
+      {
+        "name": "default-route",
+        "description": "Default: Groq, then Gemini, then local Qwen",
+        "enabled": true,
+        "cel_expression": "true",
+        "priority": 100,
+        "scope": "global",
+        "targets": [
+          {
+            "provider": "groq",
+            "model": "llama-3.3-70b-versatile",
+            "weight": 1.0
+          }
+        ],
+        "fallbacks": [
+          "gemini/gemini-2.5-flash",
+          "local-qwen/qwen"
+        ]
+      }
+    ],
+    "auth_config": {
+      "is_enabled": true,
+      "admin_username": "env.BIFROST_ADMIN_USERNAME",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
+      "disable_auth_on_inference": false
+    },
+    "virtual_keys": [
+      {
+        "id": "vk-module-10",
+        "name": "module-10-app",
+        "value": "env.VK_MODULE_10",
+        "is_active": true,
+        "provider_configs": [
+          {
+            "provider": "groq",
+            "allowed_models": [
+              "llama-3.3-70b-versatile"
+            ],
+            "key_ids": [
+              "*"
+            ],
+            "weight": 1
+          },
+          {
+            "provider": "gemini",
+            "allowed_models": [
+              "gemini-2.5-flash"
+            ],
+            "key_ids": [
+              "*"
+            ],
+            "weight": 1
+          },
+          {
+            "provider": "local-qwen",
+            "allowed_models": [
+              "qwen"
+            ],
+            "key_ids": [
+              "*"
+            ],
+            "weight": 1
+          }
+        ]
+      }
+    ]
+  }
+}
