@@ -19,4 +19,4 @@ async def get_pending(request: Request) -> list[PendingItem]:
 
 
 async def post_decision(body: DecisionRequest, request: Request) -> ChatResponse:
-    return await approval_service.decide(_graph(request), body)
+    return await approval_service.decide(_graph(request), body, request.state.user)

@@ -20,6 +20,7 @@ class PendingAction(BaseModel):
     tool: str
     args: dict = {}
     description: str = ""
+    approver: str = ""  
 
 
 class ChatResponse(BaseModel):

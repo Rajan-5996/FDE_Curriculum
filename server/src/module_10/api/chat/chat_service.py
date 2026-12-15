@@ -18,6 +18,7 @@ WAITING_REPLY = (
     "Your request is waiting for approval by a person. I will not do anything until it is decided; "
     "message me again afterwards."
 )
+CONFIRM_REPLY = "I am ready to raise this for you. Please confirm to go ahead, or cancel."
 
 
 async def guarded(thread_key: str, call: Callable[[], Awaitable[Any]]) -> Any:
@@ -54,7 +55,7 @@ def to_response(thread_id: str, result: dict, pending: list[dict] | None = None)
         args = pending[0]["args"]
         return ChatResponse(
             **common,
-            reply=WAITING_REPLY,
+            reply=CONFIRM_REPLY if all(p["approver"] == "user" for p in pending) else WAITING_REPLY,
             status="pending_approval",
             order_id=args.get("order_id"),
             pending_approval=[PendingAction(**p) for p in pending],
