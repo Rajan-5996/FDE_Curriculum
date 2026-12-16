@@ -1,0 +1,7 @@
+npm --prefix client run lint || exit 1
+
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^client/.*\.(ts|tsx|js|jsx|mjs|css|json|md)$' | grep -v 'package-lock.json' || true)
+if [ -n "$files" ]; then
+  echo "$files" | xargs npx prettier --write
+  echo "$files" | xargs git add
+fi
