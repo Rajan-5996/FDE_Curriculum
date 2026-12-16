@@ -4,9 +4,16 @@
   "description": "Refund agent: everything runs in Docker behind nginx, which is the only public port",
   "scripts": {
     "start": "docker compose --profile full up -d --build --wait",
-    "start:dev": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml --profile full up -d --build --wait",
-    "stop": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml --profile full down",
+    "stop": "docker compose --profile full down",
     "logs": "docker compose --profile full logs -f",
-    "migrate": "cd server && uv run alembic upgrade head"
+    "migrate": "cd server && uv run alembic upgrade head",
+    "start:dev": "npm run infra:dev && concurrently -k -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "infra:dev": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml -f infra/redis/dev.compose.yaml -f infra/nginx/dev.compose.yaml --profile full up -d --build --wait bifrost mcp-server redis celery-worker celery-beat nginx",
+    "stop:dev": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml -f infra/redis/dev.compose.yaml -f infra/nginx/dev.compose.yaml --profile full down",
+    "dev:server": "cd server && uv run python main.py",
+    "dev:client": "npm --prefix client run dev -- -H 0.0.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }
