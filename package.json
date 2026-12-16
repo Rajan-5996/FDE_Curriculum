@@ -1,14 +1,19 @@
 {
   "name": "module-10",
   "private": true,
-  "description": "Refund agent: gateway and MCP server in Docker, agent API and client from source",
+  "description": "Refund agent: gateway, MCP server and Redis in Docker, agent API, Celery and client from source",
   "scripts": {
-    "start:dev": "npm run migrate && docker compose up -d --build --wait bifrost mcp-server && concurrently -k -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "start:dev": "npm run migrate && npm run infra && concurrently -k -n server,worker,beat,client -c blue,yellow,magenta,green \"npm run dev:server\" \"npm run dev:worker\" \"npm run dev:beat\" \"npm run dev:client\"",
     "start": "docker compose --profile full up -d --build --wait && npm run dev:client",
     "stop": "docker compose --profile full down",
     "logs": "docker compose logs -f",
+    "infra": "docker compose up -d --build --wait bifrost mcp-server redis",
+    "infra:redis": "docker compose up -d --build --wait redis",
+    "infra:celery": "docker compose --profile full up -d --build --wait celery-worker celery-beat",
     "migrate": "cd server && uv run alembic upgrade head",
     "dev:server": "cd server && uv run python main.py",
+    "dev:worker": "cd server && uv run celery -A module_10.background.celery_app worker --loglevel=info --pool=solo",
+    "dev:beat": "cd server && uv run celery -A module_10.background.celery_app beat --loglevel=info",
     "dev:client": "npm --prefix client run dev"
   },
   "devDependencies": {

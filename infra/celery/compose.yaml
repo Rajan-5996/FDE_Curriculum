@@ -1,0 +1,38 @@
+x-celery: &celery
+  profiles: [full]
+  build:
+    context: ../../server
+    dockerfile: Dockerfile
+  image: module-10-server
+  env_file: [../../server/.env, .env]
+  networks: [backend]
+  restart: unless-stopped
+
+services:
+  celery-worker:
+    <<: *celery
+    command: ["celery", "-A", "module_10.background.celery_app", "worker", "--loglevel=info"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/module-10
+      BIFROST_URL: http://bifrost:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  celery-beat:
+    <<: *celery
+    command: ["celery", "-A", "module_10.background.celery_app", "beat", "--loglevel=info", "-s", "/data/celerybeat-schedule"]
+    volumes:
+      - celery-beat-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  celery-beat-data:
+
+networks:
+  backend:
+    name: module-10-net
