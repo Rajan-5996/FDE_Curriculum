@@ -1,22 +1,12 @@
 {
   "name": "module-10",
   "private": true,
-  "description": "Refund agent: gateway, MCP server and Redis in Docker, agent API, Celery and client from source",
+  "description": "Refund agent: everything runs in Docker behind nginx, which is the only public port",
   "scripts": {
-    "start:dev": "npm run migrate && npm run infra && concurrently -k -n server,worker,beat,client -c blue,yellow,magenta,green \"npm run dev:server\" \"npm run dev:worker\" \"npm run dev:beat\" \"npm run dev:client\"",
-    "start": "docker compose -f docker-compose.yml -f dev.compose.yaml --profile full up -d --build --wait && npm run dev:client",
-    "stop": "docker compose -f docker-compose.yml -f dev.compose.yaml --profile full down",
-    "logs": "docker compose -f docker-compose.yml -f dev.compose.yaml logs -f",
-    "infra": "docker compose -f docker-compose.yml -f dev.compose.yaml up -d --build --wait bifrost mcp-server redis",
-    "infra:redis": "docker compose -f docker-compose.yml -f dev.compose.yaml up -d --build --wait redis",
-    "infra:celery": "docker compose -f docker-compose.yml -f dev.compose.yaml --profile full up -d --build --wait celery-worker celery-beat",
-    "migrate": "cd server && uv run alembic upgrade head",
-    "dev:server": "cd server && uv run python main.py",
-    "dev:worker": "cd server && uv run celery -A module_10.background.celery_app worker --loglevel=info --pool=solo",
-    "dev:beat": "cd server && uv run celery -A module_10.background.celery_app beat --loglevel=info",
-    "dev:client": "npm --prefix client run dev"
-  },
-  "devDependencies": {
-    "concurrently": "^10.1.0"
+    "start": "docker compose --profile full up -d --build --wait",
+    "start:dev": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml --profile full up -d --build --wait",
+    "stop": "docker compose -f docker-compose.yml -f infra/bifrost/dev.compose.yaml --profile full down",
+    "logs": "docker compose --profile full logs -f",
+    "migrate": "cd server && uv run alembic upgrade head"
   }
 }
