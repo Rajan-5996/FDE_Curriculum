@@ -10,8 +10,6 @@ x-database-url: &database-url
 services:
   bifrost:
     image: maximhq/bifrost:latest
-    ports:
-      - "8080:8080"
     volumes:
       - ./infra/bifrost/config.json:/app/data/config.json
     env_file: ./infra/bifrost/.env
@@ -33,8 +31,6 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://mcp:${MCP_DB_PASSWORD}@host.docker.internal:5432/module-10
       MCP_HOST: 0.0.0.0
-    expose:
-      - "8100"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -66,8 +62,6 @@ services:
       <<: *database-url
       BIFROST_URL: http://bifrost:8080
       API_HOST: 0.0.0.0
-    ports:
-      - "8000:8000"
     volumes:
       - ./server/src/module_10/models:/app/src/module_10/models:ro
     extra_hosts:
