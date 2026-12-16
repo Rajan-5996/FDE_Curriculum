@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "celery[redis]>=5.5",
     "cryptography>=51.0.1",
     "deepagents>=0.7.53",
     "fastapi>=0.168.1",

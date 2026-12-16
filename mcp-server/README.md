@@ -22,7 +22,7 @@ uv sync
 cp .env.example .env     # set DATABASE_URL (same as server/.env) and MCP_AUTH_TOKEN
 ```
 
-Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The same token goes into the gateway's `server/infra/bifrost/.env` as `MCP_REFUND_AUTHORIZATION=Bearer <token>`.
+Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The same token goes into the gateway's `infra/bifrost/.env` as `MCP_REFUND_AUTHORIZATION=Bearer <token>`.
 
 The tables (`orders`, `refunds`, `policy`, `faq`, `tickets`, `customers`, `mcp_call_logs`) come from the `server` project's migrations: run `uv run alembic upgrade head` in `server/` first.
 
@@ -46,7 +46,7 @@ Customer-scoped tools read the customer from the `X-MCP-Customer-Id` header, nev
 
 ## Through the Bifrost gateway
 
-`server/infra/bifrost/config.json` registers this server as the MCP client `refund_agent` (URL and token come from `MCP_REFUND_URL` and `MCP_REFUND_AUTHORIZATION` in the gateway's `.env`). The virtual key `module-10-app` is allowed to use it. Tools show up in the gateway prefixed with the client name, for example `refund_agent_check_eligibility`.
+`infra/bifrost/config.json` registers this server as the MCP client `refund_agent` (URL and token come from `MCP_REFUND_URL` and `MCP_REFUND_AUTHORIZATION` in the gateway's `.env`). The virtual key `module-10-app` is allowed to use it. Tools show up in the gateway prefixed with the client name, for example `refund_agent_check_eligibility`.
 
 ## Call logs
 

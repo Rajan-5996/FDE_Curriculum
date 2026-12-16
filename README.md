@@ -44,11 +44,11 @@ uv run alembic upgrade head # create the tables
 
 ```bash
 cp .env.example .env                                        # POSTGRES_PASSWORD, used by Docker Compose
-cp server/infra/bifrost/.env.example server/infra/bifrost/.env   # Groq and Gemini keys, admin password, virtual key
+cp infra/bifrost/.env.example infra/bifrost/.env   # Groq and Gemini keys, admin password, virtual key
 cp mcp-server/.env.example mcp-server/.env                  # DATABASE_URL and MCP_AUTH_TOKEN
 ```
 
-`BIFROST_API_KEY` in `server/.env` must match `VK_MODULE_10` in `server/infra/bifrost/.env`, and the token in `MCP_REFUND_AUTHORIZATION` there must match `MCP_AUTH_TOKEN` in `mcp-server/.env`.
+`BIFROST_API_KEY` in `server/.env` must match `VK_MODULE_10` in `infra/bifrost/.env`, and the token in `MCP_REFUND_AUTHORIZATION` there must match `MCP_AUTH_TOKEN` in `mcp-server/.env`.
 
 ### 3. Client
 
@@ -59,21 +59,24 @@ npm install
 
 ## Run
 
-The gateway and the MCP server run as Docker containers on one network, `module-10-net`. The agent API and the client run from your machine. Postgres stays on your machine and the containers reach it through `host.docker.internal`.
+Everything runs in Docker on one network, `internal-refund-net`: nginx, the client, the agent API, the gateway, the MCP server, Redis, the Celery worker and beat, and a one-off `migrate` step. Postgres stays on your machine and the containers reach it through `host.docker.internal`.
+
+nginx (`infra/nginx/`) is the only thing with a published port, 8080 (to port 80 inside the container). `http://localhost:8080/` is the client, and `/api/` is forwarded to the agent API (`/api/agent/v1/...`), so the browser only ever talks to nginx, on one origin. The API docs and OpenAPI paths return 404 there. The API, gateway, MCP server, Redis and Celery have no published ports.
 
 | Command (repo root) | Does |
 |---|---|
-| `npm run start:dev` | the one command: runs the migrations, starts the gateway and MCP server in Docker and waits until they are healthy, then runs the agent API (http://localhost:8000) and the client (http://localhost:3000) from source. Ctrl+C stops both of those; the containers keep running |
+| `npm start` | migrates, then builds and starts everything and waits until it is healthy |
+| `npm run start:dev` | same as `start`, plus `infra/bifrost/dev.compose.yaml`: the gateway's admin page and API on `127.0.0.1:8081` |
 | `npm stop` | stops and removes the containers |
 | `npm run logs` | follows the container logs |
-| `npm start` | alternative: everything backend in Docker, including the agent API (`full` profile: adds a `migrate` step and the `server` container), then the client |
+| `npm run migrate` | runs the migrations from your machine (`start` already runs them in the `migrate` container) |
 
-The MCP server must be running, because the gateway connects to it to get the tools; it is only reachable inside the Docker network. The `server` container (only with `npm start`) mounts `server/src/module_10/models` read-only, since the Laya model is about 2 GB.
+Without `--profile full`, `docker compose up` starts only the gateway, MCP server, Redis, the client and nginx. The `server` container mounts `server/src/module_10/models` read-only, since the Laya model is about 2 GB. Redis needs `infra/redis/.env`, and the Celery containers `infra/celery/.env` (copy the `.env.example` files).
 
-Other scripts: `npm run migrate`, `npm run dev:server`, `npm run dev:client`.
+Uvicorn trusts `X-Forwarded-For` (`proxy_headers`), so the login throttle sees the real client address and not nginx's.
 
-- The API also has a `Dockerfile` in `server/` and the MCP server one in `mcp-server/`. `server/main.py` re-exports everything from `module_10/api/app.py` and starts uvicorn with the right loop. The `--loop` option is needed on Windows: the Postgres checkpointer cannot run on the default event loop. Startup loads Laya (a few seconds) and opens the Postgres pool; start the MCP server first.
-- API docs: http://localhost:8000/api/agent/v1/docs (when uvicorn runs on its default port)
+- The API also has a `Dockerfile` in `server/` and the MCP server one in `mcp-server/`. `server/main.py` re-exports everything from `module_10/api/app.py` and starts uvicorn with the right loop. The `--loop` option is needed on Windows: the Postgres checkpointer cannot run on the default event loop. Startup loads Laya (a few seconds) and opens the Postgres pool.
+
 - Health check: `GET /api/agent/v1/health`. It reports `ok` only when the gateway answers and Laya is loaded; otherwise `degraded`.
 - `POST /api/agent/v1/chat` runs the agent: body `{message, thread_id?}`; the customer comes from the login cookie `_ras` (see Login below), never from the body. It returns `{thread_id, reply, intent, intent_confidence, skill, tools, status, order_id, ticket_id, amount_inr, usage}`; `status` is one of `answered`, `needs_more_info`, `refund_eligible`, `refund_refused`, `ticket_created`, `declined`, `needs_human`, and `usage` is `{input_tokens, cached_tokens, output_tokens}`. Threads are stored per customer, so a `thread_id` only continues that customer's conversation. 401 without a valid login, 403 for the admin account, 422 for a bad body, 502 if the agent run fails, 504 after `CHAT_TIMEOUT_SECONDS`. Messages in the same thread never run at the same time: a second message waits for the first to finish (up to `THREAD_LOCK_WAIT_SECONDS`, default 30) and gets 409 if the thread is still busy after that; different threads and different customers run in parallel. The lock lives in the API process, so it does not coordinate several API processes.
 
@@ -89,14 +92,13 @@ Settings live in `server/.env` (template: `server/.env.example`):
 | `CORS_ORIGINS` | Comma-separated browser origins allowed by CORS |
 | `DATABASE_URL` | SQLAlchemy URL, for example `postgresql+psycopg://user:password@localhost:5432/module-10` |
 
-The gateway has its own `server/infra/bifrost/.env`: Postgres connection, Groq keys (2), Gemini keys (2), the local Qwen key, `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`, `VK_MODULE_10` and `BIFROST_ENCRYPTION_KEY`. Both `.env` files are git-ignored.
+The gateway has its own `infra/bifrost/.env`: Postgres connection, Groq keys (2), Gemini keys (2), the local Qwen key, `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`, `VK_MODULE_10` and `BIFROST_ENCRYPTION_KEY`. Both `.env` files are git-ignored.
 
 ## Server layout
 
 ```
 server/
 ├── alembic/ , alembic.ini        migrations
-├── infra/bifrost/                gateway: config.json and .env (compose file is at the repo root)
 └── src/module_10/
     ├── config.py                 loads .env
     ├── api/                      FastAPI app; one folder per feature
@@ -133,7 +135,7 @@ One Postgres database (`module-10`), split into schemas:
 |---|---|---|
 | `public` | application tables only | Alembic migrations |
 | `graph` | LangGraph checkpointer and store (`checkpoints`, `checkpoint_*`, `store`, ...) | the schema by Alembic, the tables by LangGraph itself at startup |
-| `gateway` | Bifrost tables | the schema and the `bifrost` role by Alembic; Bifrost connects as that role whose default schema is `gateway` (role created by an Alembic migration; its password is `BIFROST_DB_PASSWORD` in `server/.env` and `POSTGRES_PASSWORD` in `server/infra/bifrost/.env`, keep them equal) |
+| `gateway` | Bifrost tables | the schema and the `bifrost` role by Alembic; Bifrost connects as that role whose default schema is `gateway` (role created by an Alembic migration; its password is `BIFROST_DB_PASSWORD` in `server/.env` and `POSTGRES_PASSWORD` in `infra/bifrost/.env`, keep them equal) |
 
 The `bifrost` role has no access to `public` or `graph`.
 
@@ -165,7 +167,7 @@ Files land in `server/src/module_10/models/<name>/` and the download resumes if 
 - Prompt caching: the prompt is ordered stable-first (skill, tools, summary, recent messages, new message) so providers can cache the prefix. Groq documents automatic caching for `gpt-oss-120b` but reported 0 cached tokens on this account in every test, so no saving was seen; `usage.cached_tokens` will show it if it starts working. Gemini flash-lite is not listed for implicit caching.
 - Groq free tier limit: `openai/gpt-oss-120b` allows 100 requests per day on this account (`on_demand` tier). A question costs 2-3 requests, so about 35-50 questions a day; after that every call falls back to Gemini (slower, 3-6 s). The Groq Dev tier lifts this.
 - The intent router sees only the latest message, so a short follow-up ("And what about home items?") can route to an intent with no tools and get a guessed answer. It is not fixed yet.
-- Model names must stay identical in four places: `worker.config`, the provider key `models` lists, the virtual key `allowed_models` and the default route, all in `server/infra/bifrost/config.json` (except the worker). `config.json` sets `"source_of_truth": "config.json"`, so the gateway applies the file on every start; without that setting it keeps what is in its database and ignores later edits. Restart the gateway after changing it (`npm stop`, then `npm run start:dev`).
+- Model names must stay identical in four places: `worker.config`, the provider key `models` lists, the virtual key `allowed_models` and the default route, all in `infra/bifrost/config.json` (except the worker). `config.json` sets `"source_of_truth": "config.json"`, so the gateway applies the file on every start; without that setting it keeps what is in its database and ignores later edits. Restart the gateway after changing it (`npm stop`, then `npm run start:dev`).
 - Speed (measured): a normal reply takes 1-3 s (routing 0.3 s, about 0.6 s per model call, 0.1-0.2 s per tool call). Groq limits requests per minute per organization, so two keys from the same org do not add capacity; when the limit is hit the gateway falls back to Gemini. Typical times: Groq `gpt-oss-120b` 0.7 s, `gemini-3.5-flash-lite` 2.7 s, `gemini-3.6-flash` 25 s (why it is not the fallback). Occasional Groq stalls of 30+ s with no error were seen once.
 - No tool is defined in the agent. The worker discovers its tools from the Bifrost MCP gateway (`/mcp`, with the virtual key) through an MCP adapter, and `tool_registry.config` lists which gateway tools each intent may use; the router puts that list in the state. Start order: MCP server, then the gateway, then the API.
 - The worker cannot read or write files: the deep agent's file and sub-agent tools are hidden from the model and refused if called, with a deny-all permission rule and no disk backend. Only the gateway tools of the intent are usable.
