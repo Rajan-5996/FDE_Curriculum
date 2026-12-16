@@ -35,3 +35,6 @@ AUTH_COOKIE_SAMESITE = os.environ.get("AUTH_COOKIE_SAMESITE", "lax").strip().low
 
 CHAT_TIMEOUT_SECONDS = float(os.environ.get("CHAT_TIMEOUT_SECONDS", "180"))
 THREAD_LOCK_WAIT_SECONDS = float(os.environ.get("THREAD_LOCK_WAIT_SECONDS", "30"))
+
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+MEMORY_UPDATE_MINUTES = int(os.environ.get("MEMORY_UPDATE_MINUTES", "30"))
