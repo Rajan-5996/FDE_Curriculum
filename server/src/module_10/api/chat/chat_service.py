@@ -1,47 +1,86 @@
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import HTTPException
 
+from module_10.agent.core.approvals import pending_requests
 from module_10.api.chat import chat_repo
-from module_10.api.chat.chat_schema import ChatRequest, ChatResponse
+from module_10.api.chat.chat_schema import ChatRequest, ChatResponse, PendingAction
 from module_10.config import CHAT_TIMEOUT_SECONDS, THREAD_LOCK_WAIT_SECONDS
 from module_10.lib.thread_lock import ThreadBusy, thread_locks
 
 logger = logging.getLogger(__name__)
 
+WAITING_REPLY = (
+    "Your request is waiting for approval by a person. I will not do anything until it is decided; "
+    "message me again afterwards."
+)
+CONFIRM_REPLY = "I am ready to raise this for you. Please confirm to go ahead, or cancel."
 
-async def chat(graph: Any, body: ChatRequest) -> ChatResponse:
-    thread_id = body.thread_id or uuid.uuid4().hex
-    thread_key = f"{body.customer_id}:{thread_id}"
+
+async def guarded(thread_key: str, call: Callable[[], Awaitable[Any]]) -> Any:
+    """Run `call` holding the thread's lock, with the chat timeout and the API's error mapping."""
     try:
         async with thread_locks.hold(thread_key, THREAD_LOCK_WAIT_SECONDS):
-            result = await asyncio.wait_for(
-                chat_repo.run_graph(graph, body.message, body.customer_id, thread_key),
-                timeout=CHAT_TIMEOUT_SECONDS,
-            )
+            return await asyncio.wait_for(call(), timeout=CHAT_TIMEOUT_SECONDS)
     except ThreadBusy:
         raise HTTPException(
             status_code=409, detail="Another message in this thread is still being answered"
         )
     except TimeoutError:
         raise HTTPException(status_code=504, detail="The agent took too long to answer")
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("agent run failed")
         raise HTTPException(status_code=502, detail="The agent could not complete the request")
+
+
+def to_response(thread_id: str, result: dict, pending: list[dict] | None = None) -> ChatResponse:
+    """Build the API answer from a graph result, or from a paused run when `pending` is given."""
+    common = dict(
+        thread_id=thread_id,
+        intent=result.get("intent", ""),
+        intent_confidence=result.get("intent_confidence", 0.0),
+        skill=result.get("skill", ""),
+        tools=result.get("tools", []),
+        usage=result.get("usage") or {},
+    )
+    if pending is None:
+        pending = pending_requests(result.get("__interrupt__"))
+    if pending:
+        args = pending[0]["args"]
+        return ChatResponse(
+            **common,
+            reply=CONFIRM_REPLY if all(p["approver"] == "user" for p in pending) else WAITING_REPLY,
+            status="pending_approval",
+            order_id=args.get("order_id"),
+            pending_approval=[PendingAction(**p) for p in pending],
+        )
     output = result["output"]
     return ChatResponse(
-        thread_id=thread_id,
+        **common,
         reply=result["reply"],
-        intent=result["intent"],
-        intent_confidence=result["intent_confidence"],
-        skill=result["skill"],
-        tools=result["tools"],
         status=output["status"],
         order_id=output.get("order_id"),
         ticket_id=output.get("ticket_id"),
         amount_inr=output.get("amount_inr"),
-        usage=result.get("usage") or {},
     )
+
+
+async def chat(graph: Any, body: ChatRequest, customer_id: str) -> ChatResponse:
+    thread_id = body.thread_id or uuid.uuid4().hex
+    thread_key = f"{customer_id}:{thread_id}"
+
+    async def run() -> dict | ChatResponse:
+        state = await chat_repo.thread_state(graph, thread_key)
+        if waiting := pending_requests(state.interrupts):
+            # The thread is paused on a person's decision: a new message must not start a new run.
+            return to_response(thread_id, state.values, waiting)
+        return await chat_repo.run_graph(graph, body.message, customer_id, thread_key)
+
+    result = await guarded(thread_key, run)
+    return result if isinstance(result, ChatResponse) else to_response(thread_id, result)

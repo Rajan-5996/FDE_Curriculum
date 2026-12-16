@@ -9,7 +9,7 @@ wheels/
 
 src/module_10/models/
 
-infra/bifrost/data/
-infra/bifrost/.env
 
 .env
+
+celerybeat-schedule*

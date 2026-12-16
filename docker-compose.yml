@@ -1,16 +1,18 @@
 name: module-10
 
+include:
+  - infra/redis/compose.yaml
+  - infra/celery/compose.yaml
+
 x-database-url: &database-url
   DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/module-10
 
 services:
   bifrost:
     image: maximhq/bifrost:latest
-    ports:
-      - "8080:8080"
     volumes:
-      - ./server/infra/bifrost/config.json:/app/data/config.json
-    env_file: ./server/infra/bifrost/.env
+      - ./infra/bifrost/config.json:/app/data/config.json
+    env_file: ./infra/bifrost/.env
     environment:
       APP_PORT: "8080"
       APP_HOST: 0.0.0.0
@@ -27,10 +29,8 @@ services:
     build: ./mcp-server
     env_file: ./mcp-server/.env
     environment:
-      <<: *database-url
+      DATABASE_URL: postgresql+psycopg://mcp:${MCP_DB_PASSWORD}@host.docker.internal:5432/module-10
       MCP_HOST: 0.0.0.0
-    expose:
-      - "8100"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -62,8 +62,6 @@ services:
       <<: *database-url
       BIFROST_URL: http://bifrost:8080
       API_HOST: 0.0.0.0
-    ports:
-      - "8000:8000"
     volumes:
       - ./server/src/module_10/models:/app/src/module_10/models:ro
     extra_hosts:
