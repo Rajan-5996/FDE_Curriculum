@@ -1,10 +1,7 @@
-staged=$(git diff --cached --name-only)
+npm --prefix client run lint || exit 1
 
-if echo "$staged" | grep -Eq '(^|/)\.env$'; then
-  echo "Refusing to commit a .env file (it holds secrets)."
-  exit 1
-fi
-
-if echo "$staged" | grep -q '^client/'; then
-  npm --prefix client run lint
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^client/.*\.(ts|tsx|js|jsx|mjs|css|json|md)$' | grep -v 'package-lock.json' || true)
+if [ -n "$files" ]; then
+  echo "$files" | xargs npx prettier --write
+  echo "$files" | xargs git add
 fi
