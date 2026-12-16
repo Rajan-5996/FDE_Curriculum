@@ -1,0 +1,10 @@
+staged=$(git diff --cached --name-only)
+
+if echo "$staged" | grep -Eq '(^|/)\.env$'; then
+  echo "Refusing to commit a .env file (it holds secrets)."
+  exit 1
+fi
+
+if echo "$staged" | grep -q '^client/'; then
+  npm --prefix client run lint
+fi
