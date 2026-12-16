@@ -1,5 +1,9 @@
 name: module-10
 
+include:
+  - infra/redis/compose.yaml
+  - infra/celery/compose.yaml
+
 x-database-url: &database-url
   DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/module-10
 
@@ -9,8 +13,8 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ./server/infra/bifrost/config.json:/app/data/config.json
-    env_file: ./server/infra/bifrost/.env
+      - ./infra/bifrost/config.json:/app/data/config.json
+    env_file: ./infra/bifrost/.env
     environment:
       APP_PORT: "8080"
       APP_HOST: 0.0.0.0
