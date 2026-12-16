@@ -71,6 +71,8 @@ The gateway, the MCP server and Redis run as Docker containers on one network, `
 | `npm run logs` | follows the container logs |
 | `npm start` | alternative: everything backend in Docker, including the agent API (`full` profile: adds a `migrate` step and the `server` container), then the client |
 
+No compose file under `infra/` or the root `docker-compose.yml` publishes a port: everything is internal to `module-10-net`. `dev.compose.yaml` adds the ports for local work (gateway 8080, Redis 6379 on localhost, API 8000), and every npm script uses both files. Plain `docker compose up` publishes nothing.
+
 The MCP server must be running, because the gateway connects to it to get the tools; it is only reachable inside the Docker network. The `server` container (only with `npm start`) mounts `server/src/module_10/models` read-only, since the Laya model is about 2 GB.
 
 Other scripts: `npm run migrate`, `npm run dev:server`, `npm run dev:worker`, `npm run dev:beat`, `npm run dev:client`. The worker runs with `--pool=solo` because Celery's default pool does not work on Windows. Run only one beat, so do not use `npm run dev:beat` together with the `celery-beat` container. Redis needs `infra/redis/.env`, and the Celery containers `infra/celery/.env` (copy the `.env.example` files).
