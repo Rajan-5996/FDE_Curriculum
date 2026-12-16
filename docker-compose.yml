@@ -1,30 +1,15 @@
 name: module-10
 
 include:
+  - infra/bifrost/compose.yaml
   - infra/redis/compose.yaml
   - infra/celery/compose.yaml
+  - infra/nginx/compose.yaml
 
 x-database-url: &database-url
   DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5432/module-10
 
 services:
-  bifrost:
-    image: maximhq/bifrost:latest
-    volumes:
-      - ./infra/bifrost/config.json:/app/data/config.json
-    env_file: ./infra/bifrost/.env
-    environment:
-      APP_PORT: "8080"
-      APP_HOST: 0.0.0.0
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-        required: false
-    networks: [backend]
-    restart: unless-stopped
-
   mcp-server:
     build: ./mcp-server
     env_file: ./mcp-server/.env
@@ -82,6 +67,12 @@ services:
     networks: [backend]
     restart: unless-stopped
 
+  client:
+    build: ./client
+    image: module-10-client
+    networks: [backend]
+    restart: unless-stopped
+
 networks:
   backend:
-    name: module-10-net
+    name: internal-refund-net

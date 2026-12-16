@@ -19,4 +19,4 @@ volumes:
 
 networks:
   backend:
-    name: module-10-net
+    name: internal-refund-net

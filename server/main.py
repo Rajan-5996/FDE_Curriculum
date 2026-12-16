@@ -12,4 +12,6 @@ if __name__ == "__main__":
         port=int(os.environ.get("API_PORT", "8000")),
         loop="module_10.event_loop:selector_loop",
         server_header=False,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
     )

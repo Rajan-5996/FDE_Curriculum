@@ -59,26 +59,24 @@ npm install
 
 ## Run
 
-The gateway, the MCP server and Redis run as Docker containers on one network, `module-10-net`. The agent API and the client run from your machine. Postgres stays on your machine and the containers reach it through `host.docker.internal`.
+Everything runs in Docker on one network, `internal-refund-net`: nginx, the client, the agent API, the gateway, the MCP server, Redis, the Celery worker and beat, and a one-off `migrate` step. Postgres stays on your machine and the containers reach it through `host.docker.internal`.
+
+nginx (`infra/nginx/`) is the only thing with a published port, 8080 (to port 80 inside the container). `http://localhost:8080/` is the client, and `/api/` is forwarded to the agent API (`/api/agent/v1/...`), so the browser only ever talks to nginx, on one origin. The API docs and OpenAPI paths return 404 there. The API, gateway, MCP server, Redis and Celery have no published ports.
 
 | Command (repo root) | Does |
 |---|---|
-| `npm run start:dev` | the one command: runs the migrations, starts the gateway, MCP server and Redis in Docker and waits until they are healthy, then runs the agent API (http://localhost:8000), the Celery worker, Celery beat and the client (http://localhost:3000) from source. Ctrl+C stops those four; the containers keep running |
-| `npm run infra` | only the Docker part of the above (gateway, MCP server, Redis) |
-| `npm run infra:redis` | only Redis (`infra/redis/compose.yaml`) |
-| `npm run infra:celery` | Celery worker and beat as containers (`infra/celery/compose.yaml`, `full` profile) |
+| `npm start` | migrates, then builds and starts everything and waits until it is healthy |
+| `npm run start:dev` | same as `start`, plus `infra/bifrost/dev.compose.yaml`: the gateway's admin page and API on `127.0.0.1:8081` |
 | `npm stop` | stops and removes the containers |
 | `npm run logs` | follows the container logs |
-| `npm start` | alternative: everything backend in Docker, including the agent API (`full` profile: adds a `migrate` step and the `server` container), then the client |
+| `npm run migrate` | runs the migrations from your machine (`start` already runs them in the `migrate` container) |
 
-No compose file under `infra/` or the root `docker-compose.yml` publishes a port: everything is internal to `module-10-net`. `dev.compose.yaml` adds the ports for local work (gateway 8080, Redis 6379 on localhost, API 8000), and every npm script uses both files. Plain `docker compose up` publishes nothing.
+Without `--profile full`, `docker compose up` starts only the gateway, MCP server, Redis, the client and nginx. The `server` container mounts `server/src/module_10/models` read-only, since the Laya model is about 2 GB. Redis needs `infra/redis/.env`, and the Celery containers `infra/celery/.env` (copy the `.env.example` files).
 
-The MCP server must be running, because the gateway connects to it to get the tools; it is only reachable inside the Docker network. The `server` container (only with `npm start`) mounts `server/src/module_10/models` read-only, since the Laya model is about 2 GB.
+Uvicorn trusts `X-Forwarded-For` (`proxy_headers`), so the login throttle sees the real client address and not nginx's.
 
-Other scripts: `npm run migrate`, `npm run dev:server`, `npm run dev:worker`, `npm run dev:beat`, `npm run dev:client`. The worker runs with `--pool=solo` because Celery's default pool does not work on Windows. Run only one beat, so do not use `npm run dev:beat` together with the `celery-beat` container. Redis needs `infra/redis/.env`, and the Celery containers `infra/celery/.env` (copy the `.env.example` files).
+- The API also has a `Dockerfile` in `server/` and the MCP server one in `mcp-server/`. `server/main.py` re-exports everything from `module_10/api/app.py` and starts uvicorn with the right loop. The `--loop` option is needed on Windows: the Postgres checkpointer cannot run on the default event loop. Startup loads Laya (a few seconds) and opens the Postgres pool.
 
-- The API also has a `Dockerfile` in `server/` and the MCP server one in `mcp-server/`. `server/main.py` re-exports everything from `module_10/api/app.py` and starts uvicorn with the right loop. The `--loop` option is needed on Windows: the Postgres checkpointer cannot run on the default event loop. Startup loads Laya (a few seconds) and opens the Postgres pool; start the MCP server first.
-- API docs: http://localhost:8000/api/agent/v1/docs (when uvicorn runs on its default port)
 - Health check: `GET /api/agent/v1/health`. It reports `ok` only when the gateway answers and Laya is loaded; otherwise `degraded`.
 - `POST /api/agent/v1/chat` runs the agent: body `{message, thread_id?}`; the customer comes from the login cookie `_ras` (see Login below), never from the body. It returns `{thread_id, reply, intent, intent_confidence, skill, tools, status, order_id, ticket_id, amount_inr, usage}`; `status` is one of `answered`, `needs_more_info`, `refund_eligible`, `refund_refused`, `ticket_created`, `declined`, `needs_human`, and `usage` is `{input_tokens, cached_tokens, output_tokens}`. Threads are stored per customer, so a `thread_id` only continues that customer's conversation. 401 without a valid login, 403 for the admin account, 422 for a bad body, 502 if the agent run fails, 504 after `CHAT_TIMEOUT_SECONDS`. Messages in the same thread never run at the same time: a second message waits for the first to finish (up to `THREAD_LOCK_WAIT_SECONDS`, default 30) and gets 409 if the thread is still busy after that; different threads and different customers run in parallel. The lock lives in the API process, so it does not coordinate several API processes.
 
