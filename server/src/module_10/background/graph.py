@@ -11,8 +11,8 @@ passed in, so the same graph runs with the real gateway model or a test one.
 from langgraph.graph import END, START, StateGraph
 
 from module_10.background.nodes import make_profile_node, make_rag_node, make_summariser_node
-from module_10.background.retriever import Retriever, no_retriever
-from module_10.background.state import MemoryState
+from module_10.background.core.retriever import Retriever, no_retriever
+from module_10.background.core.state import MemoryState
 
 
 def build_memory_graph(llm, retriever: Retriever = no_retriever):

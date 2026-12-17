@@ -2,8 +2,8 @@
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from module_10.background.profile_schema import Profile
-from module_10.background.state import MemoryState
+from module_10.background.core.schemas import Profile
+from module_10.background.core.state import MemoryState
 
 SYSTEM = """You maintain a customer profile. You get the current profile and a summary of new conversation,
 and return the updated profile.

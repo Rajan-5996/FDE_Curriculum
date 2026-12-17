@@ -2,7 +2,7 @@
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from module_10.background.state import MemoryState
+from module_10.background.core.state import MemoryState
 
 SYSTEM = """You summarise a customer's support conversation for a long-term memory.
 Write at most 120 words. Keep: what the customer wanted, what was decided or done, anything still open,
