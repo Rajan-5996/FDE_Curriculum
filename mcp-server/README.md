@@ -48,6 +48,27 @@ Customer-scoped tools read the customer from the `X-MCP-Customer-Id` header, nev
 
 `infra/bifrost/config.json` registers this server as the MCP client `refund_agent` (URL and token come from `MCP_REFUND_URL` and `MCP_REFUND_AUTHORIZATION` in the gateway's `.env`). The virtual key `module-10-app` is allowed to use it. Tools show up in the gateway prefixed with the client name, for example `refund_agent_check_eligibility`.
 
+## Caching
+The read-only tools (`check_eligibility`, `refund_status`, `order_status`, `search_policy`) are cached in Redis
+(`src/mcp_server/cache.py`). It is off when `REDIS_URL` is empty.
+
+| Tool | Cached for | Key is per |
+|---|---|---|
+| `check_eligibility`, `refund_status`, `order_status` | `CACHE_TTL_SECONDS` (60) | customer and arguments |
+| policy rules and FAQ (used by `search_policy`) | `CACHE_POLICY_TTL_SECONDS` (600) | nothing: same for everyone |
+
+- **Writes are never cached.** `request_refund` and `create_ticket` always run against the database, and
+  `request_refund` re-checks eligibility against the database, never the cache.
+- **Invalidation.** After `request_refund` the cached eligibility and refund status for that order are deleted.
+  Everything else expires by its TTL.
+- **Safety.** Keys are a hash of the customer id and arguments, so one customer cannot be served another's
+  data. Redis trouble never fails a tool: it reads the database, and skips Redis for 10 seconds after an error.
+- **Setup.** Use database `1` (`redis://:<password>@redis:6379/1`), so cache keys stay apart from the Celery
+  broker on database `0`. The shared Redis uses `maxmemory-policy noeviction` (right for a broker), so keep entries
+  small and short-lived; if it ever fills, cache writes fail and the tools carry on without the cache.
+- **Limits.** A change made outside this server (for example an order marked delivered by another system) shows up
+  after the TTL. An answer read just before a refund and stored just after the invalidation can be stale for up to one TTL.
+
 ## Call logs
 
 Every tool call and every rejected request is written to the `mcp_call_logs` table (model and migration live in `server/`):

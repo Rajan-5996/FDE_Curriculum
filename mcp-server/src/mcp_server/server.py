@@ -18,9 +18,9 @@ from typing import Literal
 import uvicorn
 from mcp.server.mcpserver import Context, MCPServer
 
-from mcp_server import call_log, db
+from mcp_server import cache, call_log, db
 from mcp_server.auth import BearerAuthMiddleware
-from mcp_server.config import MCP_AUTH_TOKEN, MCP_HOST, MCP_PORT
+from mcp_server.config import CACHE_POLICY_TTL_SECONDS, CACHE_TTL_SECONDS, MCP_AUTH_TOKEN, MCP_HOST, MCP_PORT
 
 mcp = MCPServer("refund-agent")
 
@@ -68,21 +68,30 @@ def logged(func):
 @logged
 def check_eligibility(order_id: str, ctx: Context) -> dict:
     """Check whether an order can be refunded. Does not refund anything."""
-    return db.eligibility(order_id, customer_id(ctx))
+    cid = customer_id(ctx)
+    return cache.remember(
+        cache.key("eligibility", cid, order_id), CACHE_TTL_SECONDS, lambda: db.eligibility(order_id, cid)
+    )
 
 
 @mcp.tool()
 @logged
 def refund_status(ctx: Context, order_id: str = "") -> dict:
     """Get the customer's latest refunds, optionally for one order."""
-    return db.refund_status(customer_id(ctx), order_id)
+    cid = customer_id(ctx)
+    return cache.remember(
+        cache.key("refund_status", cid, order_id), CACHE_TTL_SECONDS, lambda: db.refund_status(cid, order_id)
+    )
 
 
 @mcp.tool()
 @logged
 def order_status(ctx: Context, order_id: str = "") -> dict:
     """Get one order, or the customer's latest 5 orders if order_id is empty."""
-    return db.order_status(customer_id(ctx), order_id)
+    cid = customer_id(ctx)
+    return cache.remember(
+        cache.key("order_status", cid, order_id), CACHE_TTL_SECONDS, lambda: db.order_status(cid, order_id)
+    )
 
 
 @mcp.tool()
@@ -91,9 +100,19 @@ def request_refund(order_id: str, reason: str, ctx: Context) -> dict:
     """Create the refund for an eligible order. WRITES to the database.
 
     The agent pauses for a human to approve this call before it runs; call it only after
-    check_eligibility said the order is eligible. Eligibility is checked again here.
+    check_eligibility said the order is eligible. Eligibility is checked again here, always against the
+    database and never the cache.
     """
-    return db.request_refund(customer_id(ctx), order_id, reason)
+    cid = customer_id(ctx)
+    try:
+        return db.request_refund(cid, order_id, reason)
+    finally:
+        # A refund now exists (or the order changed), so what the read tools cached for it is out of date.
+        cache.forget(
+            cache.key("eligibility", cid, order_id),
+            cache.key("refund_status", cid, order_id),
+            cache.key("refund_status", cid, ""),
+        )
 
 
 STOP = set("a an the is are can i my of to for do does what how in on it be if you".split())
@@ -108,9 +127,11 @@ def _words(text: str) -> set[str]:
 def search_policy(query: str, ctx: Context) -> dict:
     """Search the refund policy rules and the FAQ."""
     words = _words(query)
-    rules = db.policy_rules()
+    # The policy and FAQ are the same for every customer and rarely change, so they are cached once, not per query.
+    rules = cache.remember(cache.key("policy_rules", ""), CACHE_POLICY_TTL_SECONDS, db.policy_rules)
+    faq_entries = cache.remember(cache.key("faq_entries", ""), CACHE_POLICY_TTL_SECONDS, db.faq_entries)
     named = [r for r in rules if _words(r["category"]) & words]
-    ranked = sorted(db.faq_entries(), key=lambda f: -len(words & _words(f["question"])))
+    ranked = sorted(faq_entries, key=lambda f: -len(words & _words(f["question"])))
     faq = [f for f in ranked[:3] if words & _words(f["question"])]
     return {"rules": named or rules, "faq": faq}
 
