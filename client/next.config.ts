@@ -5,6 +5,17 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    serverActions: {
+      // Requests arrive through nginx (localhost:8080) with x-forwarded-host
+      // set to the upstream (host.docker.internal:3000); allow both.
+      allowedOrigins: [
+        "localhost:8080",
+        "localhost:3000",
+        "host.docker.internal:3000",
+      ],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
