@@ -41,6 +41,56 @@
   }
 }
 
+/* Motion kit: the only animation code in the app. Reduced motion is switched off at the bottom of this file. */
+@layer utilities {
+  /* fade-up on entry; give each item style={{ "--i": index }} to stagger it */
+  .reveal {
+    animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+  /* cards that respond to the pointer */
+  .lift {
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.25s,
+      border-color 0.25s;
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-pop);
+    border-color: var(--line-strong);
+  }
+  /* a bar that grows from the left; width is set inline */
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 150ms);
+  }
+  /* smooth expand/collapse: wrap content in a child with overflow-hidden and min-h-0 */
+  .collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .collapse[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+  /* page-to-page fade for content that swaps (chat thread, tab panels) */
+  .fade-in {
+    animation: fade-in 0.28s ease-out both;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

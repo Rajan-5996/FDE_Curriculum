@@ -7,13 +7,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     serverActions: {
-      // Requests arrive through nginx (localhost:8080) with x-forwarded-host
-      // set to the upstream (host.docker.internal:3000); allow both.
-      allowedOrigins: [
-        "localhost:8080",
-        "localhost:3000",
-        "host.docker.internal:3000",
-      ],
+      // The browser only ever talks to nginx (localhost:8080); nginx forwards to the client, whose own
+      // port is bound to loopback / unpublished. Direct hits on the client's port are deliberately not allowed.
+      allowedOrigins: ["localhost:8080", "host.docker.internal:3000"],
     },
   },
   turbopack: {

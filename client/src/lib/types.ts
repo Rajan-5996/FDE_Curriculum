@@ -45,3 +45,123 @@ export type ActionResult<T> =
       error: string;
       code: "unauthorized" | "forbidden" | "busy" | "failed";
     };
+
+/** The logged-in customer's own records (GET /customer/overview). */
+export type Profile = {
+  customer_id: string;
+  name: string;
+  email: string;
+  city: string;
+  preferred_language: string;
+};
+
+export type Order = {
+  order_id: string;
+  item: string;
+  category: string;
+  amount_inr: number;
+  status: "Delivered" | "Shipped" | "Cancelled" | string;
+  delivered_date: string | null;
+  window_days: number;
+  refundable: boolean;
+  policy_note: string | null;
+  /** delivered date + return window, for a delivered refundable item */
+  return_by: string | null;
+  return_open: boolean;
+  refund_id: string | null;
+};
+
+export type Policy = {
+  category: string;
+  window_days: number;
+  refundable: boolean;
+  notes: string | null;
+  manager_approval_above_inr: number;
+};
+
+export type Activity = {
+  id: number;
+  tool: string;
+  success: boolean | null;
+  created_at: string;
+};
+
+export type Refund = {
+  refund_id: string;
+  order_id: string;
+  item: string | null;
+  amount_inr: number;
+  status: "Completed" | "Rejected" | "Processing" | "Pending approval" | string;
+  requested_on: string;
+  decided_by: string | null;
+  reason: string;
+};
+
+export type Ticket = {
+  id: number;
+  type: "complaint" | "human_agent" | string;
+  summary: string;
+  priority: "normal" | "high" | string;
+  created: string;
+};
+
+export type Overview = {
+  profile: Profile;
+  orders: Order[];
+  refunds: Refund[];
+  tickets: Ticket[];
+  policies: Policy[];
+  activity: Activity[];
+};
+
+/** Saved chat sessions (GET /chat/threads, GET /chat/threads/{id}). */
+export type ThreadSummary = {
+  thread_id: string;
+  title: string;
+  updated_at: string | null;
+  waiting: boolean;
+};
+
+export type ThreadMessage = { role: "user" | "assistant"; content: string };
+
+export type ThreadDetail = {
+  thread_id: string;
+  title: string;
+  messages: ThreadMessage[];
+  waiting: boolean;
+  pending: PendingAction[];
+};
+
+/** Everything an admin sees across customers (GET /admin/overview). */
+export type AdminRefund = Refund & {
+  customer_id: string;
+  customer_name: string;
+  category: string | null;
+};
+export type AdminTicket = Ticket & {
+  customer_id: string;
+  customer_name: string;
+};
+export type AdminCustomer = Profile & {
+  orders: number;
+  refunds: number;
+  tickets: number;
+  spent_inr: number;
+};
+export type AdminActivity = Activity & { customer_id: string | null };
+export type AdminOverview = {
+  stats: {
+    customers: number;
+    orders: number;
+    refunds: number;
+    pending_refunds: number;
+    processing_refunds: number;
+    refunded_inr: number;
+    tickets: number;
+    high_priority_tickets: number;
+  };
+  refunds: AdminRefund[];
+  tickets: AdminTicket[];
+  customers: AdminCustomer[];
+  activity: AdminActivity[];
+};
