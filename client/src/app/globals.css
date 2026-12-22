@@ -1,26 +1,187 @@
 @import "tailwindcss";
+@import "../styles/theme.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    /* The whole UI is sized in rem, so this one line renders the app at 75% of the default scale,
+       the same as a 75% browser zoom. Change it to 100% to go back to full size. */
+    font-size: 75%;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 28%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* the sidebar's gradient panel; light text sits on it */
+  .side-surface {
+    background:
+      radial-gradient(120% 55% at 0% 0%, oklch(1 0 0 / 0.14), transparent 60%),
+      linear-gradient(
+        168deg,
+        var(--side-from),
+        var(--side-via) 55%,
+        var(--side-to)
+      );
+    color: white;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+  /* thin, quiet scrollbars */
+  .scroll-soft {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+/* Motion kit: the only animation code in the app. Reduced motion is switched off at the bottom of this file. */
+@layer utilities {
+  /* fade-up on entry; give each item style={{ "--i": index }} to stagger it */
+  .reveal {
+    animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+  /* cards that respond to the pointer */
+  .lift {
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.25s,
+      border-color 0.25s;
+  }
+  .lift:hover {
+    border-color: var(--line-strong);
+  }
+  /* a bar that grows from the left; width is set inline */
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 150ms);
+  }
+  /* smooth expand/collapse: wrap content in a child with overflow-hidden and min-h-0 */
+  .collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .collapse[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+  /* page-to-page fade for content that swaps (chat thread, tab panels) */
+  .fade-in {
+    animation: fade-in 0.28s ease-out both;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* bars that rise from the baseline */
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The blinking cursor at the end of a reply that is still being typed. */
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.stream-caret > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 1em;
+  margin-left: 0.15rem;
+  vertical-align: -0.12em;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+/* Lineage trees: a vertical line down each list, with a short branch into every item. */
+.lineage,
+.lineage ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lineage ul {
+  margin-left: 0.95rem;
+  border-left: 1px solid var(--line-strong);
+}
+.lineage li {
+  position: relative;
+  padding-left: 1.1rem;
+}
+.lineage li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 1.35rem;
+  width: 0.9rem;
+  border-top: 1px solid var(--line-strong);
+}
+.lineage li:last-child {
+  border-left: 0;
+}
+.lineage ul > li:last-child::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 1.35rem;
+  bottom: 0;
+  width: 2px;
+  background: var(--surface);
+}
+.lineage summary {
+  list-style: none;
+  cursor: pointer;
+}
+.lineage summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary .chev {
+  transform: rotate(90deg);
 }
