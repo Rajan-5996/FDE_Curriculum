@@ -32,6 +32,13 @@ def customer_id(ctx: Context) -> str:
     return value
 
 
+def admin_only(ctx: Context) -> None:
+    """Refuse the call unless the caller is an admin. The role is set by the API from the login (never by the
+    model) and forwarded by the gateway; a missing role counts as a customer."""
+    if (ctx.headers or {}).get("x-mcp-role", "user").strip().lower() != "admin":
+        raise PermissionError("This tool is for admins only")
+
+
 def logged(func):
     """Record every call of the tool (arguments, customer, outcome, duration) in mcp_call_logs."""
     signature = inspect.signature(func)
@@ -94,6 +101,49 @@ def request_refund(order_id: str, reason: str, ctx: Context) -> dict:
     check_eligibility said the order is eligible. Eligibility is checked again here.
     """
     return db.request_refund(customer_id(ctx), order_id, reason)
+
+
+@mcp.tool()
+@logged
+def vendor_details(ctx: Context, order_id: str = "", product: str = "") -> dict:
+    """Who sells a product: its vendor (name, city, contact, speciality) and its star rating. READ ONLY.
+
+    Give the customer's `order_id` to ask about something they bought, or a `product` name. Open to customers.
+    """
+    return db.vendor_details(customer_id(ctx), order_id, product)
+
+
+@mcp.tool()
+@logged
+def vendor_products(vendor: str, ctx: Context) -> dict:
+    """ADMIN ONLY. What a vendor sells, each product with its star rating. READ ONLY."""
+    admin_only(ctx)
+    return db.vendor_products(vendor)
+
+
+@mcp.tool()
+@logged
+def product_reviews(product: str, ctx: Context, limit: int = 5) -> dict:
+    """ADMIN ONLY. A product's star rating and its latest reviews (reviewers shown as first name and initial). READ ONLY."""
+    admin_only(ctx)
+    return db.product_reviews(product, limit)
+
+
+@mcp.tool()
+@logged
+def vendor_scorecard(vendor: str, ctx: Context) -> dict:
+    """ADMIN ONLY. Full performance review of one vendor for a keep-or-remove decision: sales, products, customers,
+    refunds, ratings, trend, each set against the other vendors. Facts and signals only. READ ONLY."""
+    admin_only(ctx)
+    return db.vendor_scorecard(vendor)
+
+
+@mcp.tool()
+@logged
+def compare_vendors(ctx: Context) -> dict:
+    """ADMIN ONLY. Every vendor side by side (revenue, refund rate, rating, repeat customers) with the platform average. READ ONLY."""
+    admin_only(ctx)
+    return db.compare_vendors()
 
 
 STOP = set("a an the is are can i my of to for do does what how in on it be if you".split())

@@ -84,6 +84,19 @@ async def require_user(request: Request, response: Response) -> None:
 
 
 @access_guard
+async def require_chat(request: Request, response: Response) -> None:
+    """A logged-in customer or admin: both may talk to the assistant, each with their own intents and tools."""
+    user = await _authenticate(request, response)
+    if user.role == "user" and not user.customer_id:
+        raise HTTPException(status_code=403, detail="Only customers can use the chat")
+
+
+def chat_owner(user: CurrentUser) -> str:
+    """Whose chats these are: the customer id, or for an admin an id of their own. Never taken from a request."""
+    return user.customer_id if user.role == "user" and user.customer_id else f"admin_{user.user_id}"
+
+
+@access_guard
 async def require_admin(request: Request, response: Response) -> None:
     """A logged-in `admin`: the one who approves or rejects."""
     user = await _authenticate(request, response)

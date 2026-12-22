@@ -5,13 +5,14 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 from module_10.agent.core.approvals import pending_requests, resume_command
+from module_10.api.approvals import refund_records
 from module_10.api.approvals.approval_schema import DecisionRequest, PendingItem
 from module_10.api.chat import chat_repo, chat_service
 from module_10.api.chat.chat_schema import ChatResponse, PendingAction
 from module_10.auth.tokens import CurrentUser
 from module_10.db.session import SessionLocal
 
-MAX_THREADS = 200
+MAX_THREADS = 500
 
 # Threads whose latest saved step is a pause for approval. A thread is stored as "<customer_id>:<thread_id>".
 CANDIDATES = """
@@ -23,7 +24,7 @@ CANDIDATES = """
     WHERE w.channel = '__interrupt__' AND w.checkpoint_ns = ''
       {only_customer}
     GROUP BY w.thread_id
-    ORDER BY w.thread_id
+    ORDER BY max(w.checkpoint_id) DESC
     LIMIT :limit
 """
 
@@ -98,7 +99,10 @@ async def decide(graph: Any, body: DecisionRequest, user: CurrentUser) -> ChatRe
                 status_code=403, detail=f"This needs approval from: {', '.join(needed)}"
             )
         command = resume_command(body.decision, len(waiting), body.message)
-        return await chat_repo.resume_graph(graph, command, customer_id, thread_key)
+        result = await chat_repo.resume_graph(graph, command, customer_id, thread_key)
+        # Record who decided on the refund row (and close it if the tool could not carry the approval out).
+        await run_in_threadpool(refund_records.settle, customer_id, waiting, body.decision, user.username)
+        return result
 
     result = await chat_service.guarded(thread_key, resume)
     return chat_service.to_response(body.thread_id, result)

@@ -14,6 +14,7 @@ async def orchestrator(state: AgentState, config: RunnableConfig) -> dict:
     return {
         "user_message": text.strip(),
         "customer_id": (config.get("configurable") or {}).get("customer_id", ""),
+        "role": (config.get("configurable") or {}).get("role", "user"),
         "intent": "",
         "intent_confidence": 0.0,
         "intent_scores": {},
