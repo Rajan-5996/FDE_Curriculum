@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function DashboardSkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8"
+      className="mx-auto w-full max-w-[96rem] space-y-5 px-4 py-5 sm:px-6"
       aria-busy="true"
       aria-label="Loading your dashboard"
     >
@@ -28,9 +28,7 @@ export function DashboardSkeleton() {
 export function ListSkeleton() {
   return (
     <div className="space-y-3" aria-busy="true" aria-label="Loading">
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-[4.5rem] rounded-card" />
-      ))}
+      <Skeleton className="h-96 rounded-card" />
     </div>
   );
 }

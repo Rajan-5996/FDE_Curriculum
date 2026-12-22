@@ -21,7 +21,7 @@ export function Field({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-[13px] font-medium text-fg"
+        className="block text-[0.8125rem] font-medium text-fg"
       >
         {label}
       </label>
@@ -29,7 +29,7 @@ export function Field({
         <input
           id={fieldId}
           className={cn(
-            "h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-[15px] text-fg outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint",
+            "h-10 w-full rounded-md border border-line-strong bg-surface px-4 text-[0.9375rem] text-fg outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint",
             "hover:border-faint focus:border-accent focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_18%,transparent)]",
             "disabled:opacity-60",
             trailing ? "pr-12" : undefined,

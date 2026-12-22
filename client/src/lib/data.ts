@@ -42,6 +42,8 @@ export async function getOverview(): Promise<OverviewView> {
   const now = Date.now();
   return {
     ...data,
+    // an API that has not been restarted since products were added sends none; show no ratings, not an error
+    products: data.products ?? [],
     activity: data.activity.map((a) => ({
       ...a,
       ago: waitingFor(a.created_at, now),
@@ -86,6 +88,8 @@ export async function getAdminOverview(): Promise<AdminOverviewView> {
   const now = Date.now();
   return {
     ...data,
+    // an API that has not been restarted since products were added sends none; show no ratings, not an error
+    products: data.products ?? [],
     activity: data.activity.map((a) => ({
       ...a,
       ago: waitingFor(a.created_at, now),

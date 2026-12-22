@@ -57,7 +57,7 @@ export function LoginHero() {
         </ul>
       </div>
 
-      <p className="relative text-[13px] text-white/60">© Refund Desk</p>
+      <p className="relative text-[0.8125rem] text-white/60">© Refund Desk</p>
     </aside>
   );
 }

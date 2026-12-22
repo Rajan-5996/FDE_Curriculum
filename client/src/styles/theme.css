@@ -26,17 +26,25 @@
   --warning: light-dark(oklch(0.62 0.15 70), oklch(0.82 0.14 80));
   --danger: light-dark(oklch(0.56 0.2 25), oklch(0.74 0.17 25));
 
-  /* accent: customers are indigo, admins are teal (see the data-role blocks) */
-  --accent: light-dark(oklch(0.54 0.21 277), oklch(0.72 0.16 277));
-  --accent-strong: light-dark(oklch(0.47 0.21 277), oklch(0.78 0.14 277));
-  --accent-fg: light-dark(oklch(0.99 0 0), oklch(0.16 0.03 277));
+  /* accent: customers are blue, admins are teal (see the data-role blocks) */
+  --accent: light-dark(oklch(0.52 0.22 285), oklch(0.74 0.15 285));
+  --accent-strong: light-dark(oklch(0.45 0.22 285), oklch(0.82 0.12 285));
+  --accent-fg: light-dark(oklch(0.99 0 0), oklch(0.16 0.03 285));
+
+  /* the sidebar's gradient: indigo, then violet, then blue (teal for admins, below) */
+  --side-from: light-dark(oklch(0.3 0.13 272), oklch(0.21 0.09 272));
+  --side-via: light-dark(oklch(0.36 0.19 293), oklch(0.26 0.13 293));
+  --side-to: light-dark(oklch(0.42 0.15 238), oklch(0.29 0.11 238));
 
   /* shape and depth */
-  --radius: 0.875rem;
-  --shadow-card:
-    0 1px 2px oklch(0.2 0.03 270 / 0.05),
-    0 8px 24px -12px oklch(0.2 0.03 270 / 0.12);
-  --shadow-pop: 0 12px 40px -12px oklch(0.2 0.05 270 / 0.28);
+  --radius: 0.5rem;
+  --shadow-card: 0 1px 2px oklch(0.2 0.03 260 / 0.06);
+  --shadow-pop: 0 8px 28px -8px oklch(0.2 0.05 260 / 0.28);
+
+  /* console frame */
+  --topbar-h: 3rem;
+  --row-y: 0.75rem;
+  --row-text: 0.875rem;
   --ring: color-mix(in oklab, var(--accent) 55%, transparent);
 }
 
@@ -48,7 +56,16 @@
 }
 
 /* Role accents. Set data-role on any element and everything inside re-colours. */
+/* Density: the Preferences menu switches it. Tables and lists read --row-y. */
+[data-density="compact"] {
+  --row-y: 0.375rem;
+  --row-text: 0.8125rem;
+}
+
 [data-role="admin"] {
+  --side-from: light-dark(oklch(0.29 0.08 225), oklch(0.2 0.06 225));
+  --side-via: light-dark(oklch(0.34 0.1 200), oklch(0.24 0.08 200));
+  --side-to: light-dark(oklch(0.4 0.12 165), oklch(0.28 0.09 165));
   --accent: light-dark(oklch(0.52 0.11 195), oklch(0.76 0.12 190));
   --accent-strong: light-dark(oklch(0.44 0.1 195), oklch(0.82 0.11 190));
   --accent-fg: light-dark(oklch(0.99 0 0), oklch(0.17 0.03 195));
@@ -72,6 +89,10 @@
   --color-danger: var(--danger);
 
   --radius-card: var(--radius);
+  /* a squarer, denser console look: every rounded-lg/xl/2xl in the app picks these up */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
 

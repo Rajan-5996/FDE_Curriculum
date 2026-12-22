@@ -55,6 +55,37 @@ export type Profile = {
   preferred_language: string;
 };
 
+export type Vendor = {
+  vendor_id: number;
+  name: string;
+  city: string;
+  state: string;
+  email: string;
+  phone: string;
+  since_year: number;
+  specialty: string;
+};
+
+export type Review = {
+  review_id: number;
+  reviewer: string;
+  /** 1 to 5 stars */
+  rating: number;
+  comment: string;
+  reviewed_on: string;
+};
+
+/** A product with its vendor and people's reviews (newest first). */
+export type ProductInfo = {
+  item: string;
+  category: string;
+  image_url: string | null;
+  vendor: Vendor | null;
+  rating_avg: number | null;
+  review_count: number;
+  reviews: Review[];
+};
+
 export type Order = {
   order_id: string;
   item: string;
@@ -69,6 +100,7 @@ export type Order = {
   return_by: string | null;
   return_open: boolean;
   refund_id: string | null;
+  image_url: string | null;
 };
 
 export type Policy = {
@@ -95,6 +127,7 @@ export type Refund = {
   requested_on: string;
   decided_by: string | null;
   reason: string;
+  image_url: string | null;
 };
 
 export type Ticket = {
@@ -112,6 +145,7 @@ export type Overview = {
   tickets: Ticket[];
   policies: Policy[];
   activity: Activity[];
+  products: ProductInfo[];
 };
 
 /** Saved chat sessions (GET /chat/threads, GET /chat/threads/{id}). */
@@ -164,4 +198,5 @@ export type AdminOverview = {
   tickets: AdminTicket[];
   customers: AdminCustomer[];
   activity: AdminActivity[];
+  products: ProductInfo[];
 };

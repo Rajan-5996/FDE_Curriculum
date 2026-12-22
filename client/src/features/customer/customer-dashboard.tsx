@@ -2,6 +2,7 @@ import Link from "next/link";
 import { activityLabel } from "@/features/customer/activity";
 import { CountUp } from "@/features/customer/count-up";
 import { OrderStatus, RefundStatus } from "@/features/customer/status";
+import { RefundDonut, SpendChart } from "@/features/customer/charts";
 import { RequestsCard } from "@/features/customer/requests-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +101,16 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
         />
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="reveal lg:col-span-8" style={at(5)}>
+          <SpendChart orders={orders} refunds={refunds} />
+        </div>
+        <div className="reveal lg:col-span-4" style={at(6)}>
+          <RefundDonut refunds={refunds} />
+        </div>
+      </div>
+
+      <div className="grid items-stretch gap-6 lg:grid-cols-12">
         <Card className="reveal lg:col-span-8" style={at(5)}>
           <CardHeader>
             <CardTitle>Spend by category</CardTitle>
@@ -156,13 +166,13 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
         </Card>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
         <Card className="reveal" style={at(7)}>
           <CardHeader>
             <CardTitle>Recent orders</CardTitle>
             <Link
               href="/orders"
-              className="text-[13px] text-accent-strong hover:underline"
+              className="text-[0.8125rem] text-accent-strong hover:underline"
             >
               View all
             </Link>
@@ -190,7 +200,7 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
             <CardTitle>Recent refunds</CardTitle>
             <Link
               href="/refunds"
-              className="text-[13px] text-accent-strong hover:underline"
+              className="text-[0.8125rem] text-accent-strong hover:underline"
             >
               View all
             </Link>
@@ -220,8 +230,8 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
         </Card>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="reveal" style={at(9)}>
+      <div className="grid items-stretch gap-6 lg:grid-cols-3">
+        <div className="reveal [&>*]:h-full" style={at(9)}>
           <RequestsCard items={pending} />
         </div>
 

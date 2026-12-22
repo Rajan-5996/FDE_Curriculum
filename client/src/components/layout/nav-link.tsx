@@ -12,6 +12,7 @@ export function NavLink({
   icon,
   count,
   collapsed = false,
+  onClick,
   children,
 }: {
   href: string;
@@ -19,6 +20,7 @@ export function NavLink({
   icon: ReactNode;
   count?: number;
   collapsed?: boolean;
+  onClick?: () => void;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -26,28 +28,38 @@ export function NavLink({
   return (
     <Link
       href={href}
+      onClick={onClick}
       aria-current={active ? "page" : undefined}
       title={collapsed && typeof children === "string" ? children : undefined}
       className={cn(
-        "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-        collapsed && "justify-center px-0",
+        "group relative flex items-center rounded-md px-3 py-2 text-sm font-medium transition-[background-color,color,gap] duration-200",
+        collapsed ? "gap-0" : "gap-3",
         active
-          ? "bg-accent/12 text-accent-strong"
-          : "text-subtle hover:bg-muted hover:text-fg",
+          ? "bg-white/18 text-white shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)]"
+          : "text-white/70 hover:bg-white/10 hover:text-white",
       )}
     >
-      <span className="text-lg">{icon}</span>
-      {!collapsed && <span className="flex-1 truncate">{children}</span>}
-      {!collapsed && count !== undefined && count > 0 && (
+      {active && (
         <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-xs tabular-nums",
-            active ? "bg-accent/16" : "bg-muted text-faint",
-          )}
-        >
-          {count}
-        </span>
+          aria-hidden="true"
+          className="absolute inset-y-1.5 -left-2.5 w-0.5 rounded-full bg-white"
+        />
       )}
+      <span className="text-lg">{icon}</span>
+      <span
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          "flex flex-1 items-center gap-2 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-out",
+          collapsed ? "max-w-0 opacity-0" : "max-w-48 opacity-100",
+        )}
+      >
+        <span className="flex-1 truncate">{children}</span>
+        {count !== undefined && count > 0 && (
+          <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs text-white/80 tabular-nums">
+            {count}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }

@@ -24,6 +24,7 @@ class OrderOut(BaseModel):
     return_by: date | None = None  # delivered date + window, when the item is delivered and refundable
     return_open: bool = False  # still inside the return window today
     refund_id: str | None = None  # the latest refund on this order, if any
+    image_url: str | None = None  # the product picture, when the catalogue has one
 
 
 class RefundOut(BaseModel):
@@ -35,6 +36,7 @@ class RefundOut(BaseModel):
     requested_on: date
     decided_by: str | None = None
     reason: str
+    image_url: str | None = None
 
 
 class TicketOut(BaseModel):
@@ -60,6 +62,35 @@ class PolicyOut(BaseModel):
     manager_approval_above_inr: float
 
 
+class VendorOut(BaseModel):
+    vendor_id: int
+    name: str
+    city: str
+    state: str
+    email: str
+    phone: str
+    since_year: int
+    specialty: str
+
+
+class ReviewOut(BaseModel):
+    review_id: int
+    reviewer: str
+    rating: int  # 1 to 5 stars
+    comment: str
+    reviewed_on: date
+
+
+class ProductOut(BaseModel):
+    item: str
+    category: str
+    image_url: str | None = None
+    vendor: VendorOut | None = None
+    rating_avg: float | None = None  # average of the reviews, one decimal; None when there are none
+    review_count: int = 0
+    reviews: list[ReviewOut] = []
+
+
 class Overview(BaseModel):
     profile: Profile
     orders: list[OrderOut]
@@ -67,3 +98,4 @@ class Overview(BaseModel):
     tickets: list[TicketOut]
     policies: list[PolicyOut]
     activity: list[ActivityOut]
+    products: list[ProductOut]  # the products on these orders: vendor, rating and reviews

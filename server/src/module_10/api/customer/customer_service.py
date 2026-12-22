@@ -11,7 +11,8 @@ from module_10.api.customer.customer_schema import (
     RefundOut,
     TicketOut,
 )
-from module_10.db.models import Customer, McpCallLog, Order, Policy, Refund, Ticket
+from module_10.api.customer.product_info import products_for
+from module_10.db.models import Customer, McpCallLog, Order, Policy, Product, Refund, Ticket
 from module_10.db.session import SessionLocal
 
 
@@ -33,6 +34,10 @@ def overview(customer_id: str) -> Overview | None:
         policies = {
             p.category: p
             for p in db.scalars(select(Policy).where(Policy.category.in_(categories or {""}))).all()
+        }
+        images = {
+            p.item: p.image_url
+            for p in db.scalars(select(Product).where(Product.item.in_(set(items.values()) or {""}))).all()
         }
         latest_refund: dict[str, str] = {}
         for r in refunds:  # newest first, so the first one seen per order is the latest
@@ -67,6 +72,7 @@ def overview(customer_id: str) -> Overview | None:
                 return_by=return_by,
                 return_open=bool(return_by and today <= return_by),
                 refund_id=latest_refund.get(o.order_id),
+                image_url=images.get(o.item),
             )
 
         return Overview(
@@ -88,6 +94,7 @@ def overview(customer_id: str) -> Overview | None:
                     requested_on=r.requested_on,
                     decided_by=r.decided_by,
                     reason=r.reason,
+                    image_url=images.get(items.get(r.order_id, "")),
                 )
                 for r in refunds
             ],
@@ -109,4 +116,5 @@ def overview(customer_id: str) -> Overview | None:
                 ActivityOut(id=a.id, tool=a.tool_name or "", success=a.success, created_at=a.created_at)
                 for a in activity
             ],
+            products=products_for(db, set(items.values())),
         )

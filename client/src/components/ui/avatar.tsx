@@ -16,7 +16,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/14 text-[13px] font-semibold text-accent-strong ring-1 ring-accent/20",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/14 text-[0.8125rem] font-semibold text-accent-strong ring-1 ring-accent/20",
         className,
       )}
     >

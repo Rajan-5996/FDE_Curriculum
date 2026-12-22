@@ -1,89 +1,131 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SearchIcon, UsersIcon } from "@/components/ui/icons";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { DetailList } from "@/components/ui/detail-list";
+import { UsersIcon } from "@/components/ui/icons";
 import { formatInr } from "@/lib/format";
-import { at } from "@/lib/motion";
 import type { AdminCustomer } from "@/lib/types";
 
-/** Every customer with what they have ordered, asked for and spent. Searchable by name, ID, email or city. */
-export function CustomersList({ customers }: { customers: AdminCustomer[] }) {
-  const [query, setQuery] = useState("");
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return customers.filter(
-      (c) =>
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.customer_id.toLowerCase().includes(q) ||
-        c.email.toLowerCase().includes(q) ||
-        c.city.toLowerCase().includes(q),
-    );
-  }, [customers, query]);
+const COLUMNS: Column<AdminCustomer>[] = [
+  {
+    id: "name",
+    header: "Customer",
+    cell: (c) => (
+      <span className="flex items-center gap-2.5">
+        <Avatar name={c.name} className="size-7 text-xs" />
+        <span className="font-medium">{c.name}</span>
+      </span>
+    ),
+    sort: (c) => c.name,
+    csv: (c) => c.name,
+  },
+  {
+    id: "id",
+    header: "ID",
+    cell: (c) => (
+      <span className="font-mono text-[0.8125rem] text-subtle">
+        {c.customer_id}
+      </span>
+    ),
+    sort: (c) => c.customer_id,
+    csv: (c) => c.customer_id,
+  },
+  {
+    id: "city",
+    header: "City",
+    cell: (c) => <span className="text-subtle">{c.city}</span>,
+    sort: (c) => c.city,
+    csv: (c) => c.city,
+    from: "md",
+  },
+  {
+    id: "email",
+    header: "Email",
+    cell: (c) => <span className="text-subtle">{c.email}</span>,
+    sort: (c) => c.email,
+    csv: (c) => c.email,
+    from: "lg",
+  },
+  {
+    id: "orders",
+    header: "Orders",
+    align: "right",
+    cell: (c) => c.orders,
+    sort: (c) => c.orders,
+    csv: (c) => c.orders,
+  },
+  {
+    id: "refunds",
+    header: "Refunds",
+    align: "right",
+    cell: (c) => c.refunds,
+    sort: (c) => c.refunds,
+    csv: (c) => c.refunds,
+    from: "sm",
+  },
+  {
+    id: "tickets",
+    header: "Tickets",
+    align: "right",
+    cell: (c) => c.tickets,
+    sort: (c) => c.tickets,
+    csv: (c) => c.tickets,
+    from: "md",
+  },
+  {
+    id: "spent",
+    header: "Spent",
+    align: "right",
+    cell: (c) => formatInr(c.spent_inr),
+    sort: (c) => c.spent_inr,
+    csv: (c) => c.spent_inr,
+  },
+];
 
+/** Every customer with what they have ordered, asked for and spent. */
+export function CustomersList({ customers }: { customers: AdminCustomer[] }) {
   return (
-    <div className="space-y-4">
-      <div
-        className="reveal flex flex-wrap items-center justify-between gap-3"
-        style={at(1)}
-      >
-        <p className="text-sm text-subtle">
-          Showing {shown.length} of {customers.length} customers
-        </p>
-        <label className="relative w-full sm:w-72">
-          <span className="sr-only">Search customers</span>
-          <SearchIcon className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, ID, email or city"
-            className="h-10 w-full rounded-xl border border-line-strong bg-surface pr-3 pl-9 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-faint focus:border-accent focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)]"
+    <DataTable
+      rows={customers}
+      columns={COLUMNS}
+      rowKey={(c) => c.customer_id}
+      searchText={(c) => `${c.name} ${c.customer_id} ${c.email} ${c.city}`}
+      searchPlaceholder="Search by name, ID, email or city"
+      defaultSort={{ id: "id", dir: "asc" }}
+      exportName="customers"
+      noun="customers"
+      emptyIcon={<UsersIcon />}
+      emptyTitle="No customers match"
+      detailTitle={(c) => c.name}
+      detailSubtitle={(c) => c.customer_id}
+      renderDetail={(c) => (
+        <div className="space-y-5">
+          <DetailList
+            title="Profile"
+            items={[
+              ["Customer ID", c.customer_id],
+              ["Email", c.email],
+              ["City", c.city],
+              ["Language", c.preferred_language],
+            ]}
           />
-        </label>
-      </div>
-      {shown.length === 0 ? (
-        <Card className="fade-in">
-          <EmptyState icon={<UsersIcon />} title="No customers match" />
-        </Card>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((c, i) => (
-            <li key={c.customer_id} className="reveal" style={at(i)}>
-              <Card className="lift h-full space-y-4 p-5">
-                <div className="flex items-center gap-3">
-                  <Avatar name={c.name} />
-                  <div className="min-w-0 leading-tight">
-                    <p className="truncate font-medium">{c.name}</p>
-                    <p className="truncate text-xs text-faint">
-                      {c.customer_id} · {c.city}
-                    </p>
-                  </div>
-                </div>
-                <p className="truncate text-sm text-subtle">{c.email}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Badge>{c.orders} orders</Badge>
-                  <Badge tone={c.refunds ? "accent" : "neutral"}>
-                    {c.refunds} refunds
-                  </Badge>
-                  <Badge tone={c.tickets ? "warning" : "neutral"}>
-                    {c.tickets} tickets
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between border-t border-line pt-3 text-sm">
-                  <span className="text-subtle">Spent</span>
-                  <span className="font-semibold tabular-nums">
-                    {formatInr(c.spent_inr)}
-                  </span>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+          <DetailList
+            title="Activity"
+            items={[
+              ["Orders", c.orders],
+              ["Refunds", c.refunds],
+              ["Tickets", c.tickets],
+              [
+                "Total spent",
+                <span key="s" className="font-medium tabular-nums">
+                  {formatInr(c.spent_inr)}
+                </span>,
+              ],
+            ]}
+          />
+        </div>
       )}
-    </div>
+    />
   );
 }

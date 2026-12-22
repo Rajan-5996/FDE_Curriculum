@@ -24,6 +24,6 @@ export default function OrdersPage() {
 
 async function Orders() {
   await requireRole("user");
-  const { orders } = await getOverview();
-  return <OrdersList orders={orders} />;
+  const { orders, products } = await getOverview();
+  return <OrdersList orders={orders} products={products} />;
 }

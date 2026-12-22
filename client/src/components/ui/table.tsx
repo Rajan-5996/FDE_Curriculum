@@ -8,7 +8,10 @@ export function Table({
   return (
     <div className="scroll-soft overflow-x-auto">
       <table
-        className={cn("w-full min-w-[34rem] text-left text-sm", className)}
+        className={cn(
+          "w-full min-w-[34rem] text-left text-[length:var(--row-text)]",
+          className,
+        )}
         {...props}
       />
     </div>
@@ -21,7 +24,7 @@ export const Th = ({
   <th
     scope="col"
     className={cn(
-      "px-5 py-3 text-xs font-medium tracking-wide text-faint uppercase",
+      "bg-muted/60 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-subtle",
       className,
     )}
     {...props}
@@ -31,5 +34,8 @@ export const Td = ({
   className,
   ...props
 }: TdHTMLAttributes<HTMLTableCellElement>) => (
-  <td className={cn("px-5 py-3.5 align-middle", className)} {...props} />
+  <td
+    className={cn("px-4 py-[var(--row-y)] align-middle", className)}
+    {...props}
+  />
 );

@@ -1,203 +1,192 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { ProductPanel, RatingInline } from "@/features/products/product-panel";
 import { OrderStatus } from "@/features/customer/status";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { FilterTabs } from "@/components/ui/filter-tabs";
-import { BoxIcon, ChevronDownIcon, SearchIcon } from "@/components/ui/icons";
-import { cn } from "@/lib/cn";
+import { buttonClass } from "@/components/ui/button";
+import { DataTable, type Column, type Tab } from "@/components/ui/data-table";
+import { DetailList } from "@/components/ui/detail-list";
+import { ProductThumb } from "@/components/ui/product-thumb";
+import { BoxIcon } from "@/components/ui/icons";
 import { formatDate, formatInr } from "@/lib/format";
-import { at } from "@/lib/motion";
-import type { Order } from "@/lib/types";
+import type { Order, ProductInfo } from "@/lib/types";
 
-type Filter = "all" | "Delivered" | "Shipped" | "Cancelled";
+const TABS: Tab<Order>[] = [
+  { value: "all", label: "All", test: () => true },
+  {
+    value: "Delivered",
+    label: "Delivered",
+    test: (o) => o.status === "Delivered",
+  },
+  { value: "Shipped", label: "Shipped", test: (o) => o.status === "Shipped" },
+  {
+    value: "Cancelled",
+    label: "Cancelled",
+    test: (o) => o.status === "Cancelled",
+  },
+];
 
-/** Every order with a filter, a search box and a detail panel that opens smoothly under each row. */
-export function OrdersList({ orders }: { orders: Order[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<Set<string>>(new Set());
-
-  const count = (s: Filter) =>
-    s === "all" ? orders.length : orders.filter((o) => o.status === s).length;
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return orders.filter(
-      (o) =>
-        (filter === "all" || o.status === filter) &&
-        (!q ||
-          o.item.toLowerCase().includes(q) ||
-          o.order_id.toLowerCase().includes(q) ||
-          o.category.toLowerCase().includes(q)),
-    );
-  }, [orders, filter, query]);
-
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
-  return (
-    <div className="space-y-4">
-      <div className="reveal flex flex-wrap items-center gap-3" style={at(1)}>
-        <FilterTabs
-          label="Filter orders by status"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: "All", count: count("all") },
-            {
-              value: "Delivered",
-              label: "Delivered",
-              count: count("Delivered"),
-            },
-            { value: "Shipped", label: "Shipped", count: count("Shipped") },
-            {
-              value: "Cancelled",
-              label: "Cancelled",
-              count: count("Cancelled"),
-            },
-          ]}
-        />
-        <label className="relative ml-auto w-full sm:w-64">
-          <span className="sr-only">Search orders</span>
-          <SearchIcon className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search item, ID or category"
-            className="h-10 w-full rounded-xl border border-line-strong bg-surface pr-3 pl-9 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-faint focus:border-accent focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)]"
-          />
-        </label>
-      </div>
-
-      {shown.length === 0 ? (
-        <Card className="fade-in">
-          <EmptyState icon={<BoxIcon />} title="No orders match">
-            Try another status or clear the search.
-          </EmptyState>
-        </Card>
-      ) : (
-        <ul className="space-y-3">
-          {shown.map((o, i) => {
-            const isOpen = open.has(o.order_id);
-            return (
-              <li key={o.order_id} className="reveal" style={at(i)}>
-                <Card className="lift overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => toggle(o.order_id)}
-                    aria-expanded={isOpen}
-                    aria-controls={`order-${o.order_id}`}
-                    className="flex w-full items-center gap-4 px-5 py-4 text-left"
-                  >
-                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-lg text-accent-strong">
-                      <BoxIcon />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium">
-                        {o.item}
-                      </span>
-                      <span className="block text-xs text-faint">
-                        Order #{o.order_id} · {o.category}
-                      </span>
-                    </span>
-                    <span className="hidden text-[15px] font-semibold tabular-nums sm:block">
-                      {formatInr(o.amount_inr)}
-                    </span>
-                    <OrderStatus status={o.status} />
-                    <ChevronDownIcon
-                      className={cn(
-                        "shrink-0 text-lg text-faint transition-transform duration-300",
-                        isOpen && "rotate-180",
-                      )}
-                    />
-                  </button>
-                  <div
-                    id={`order-${o.order_id}`}
-                    className="collapse"
-                    data-open={isOpen}
-                  >
-                    <div className="min-h-0 overflow-hidden">
-                      <OrderDetails order={o} />
-                    </div>
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-xs text-faint">{label}</dt>
-      <dd className="mt-1 text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function OrderDetails({ order: o }: { order: Order }) {
-  return (
-    <div className="border-t border-line bg-muted/40 px-5 py-5">
-      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Amount">
-          <span className="font-medium tabular-nums">
-            {formatInr(o.amount_inr)}
+const makeColumns = (by: Map<string, ProductInfo>): Column<Order>[] => [
+  {
+    id: "id",
+    header: "Order",
+    cell: (o) => (
+      <span className="font-mono text-[0.8125rem]">#{o.order_id}</span>
+    ),
+    sort: (o) => Number(o.order_id),
+    csv: (o) => o.order_id,
+  },
+  {
+    id: "item",
+    header: "Item",
+    cell: (o) => (
+      <span className="flex items-center gap-3">
+        <ProductThumb src={o.image_url} name={o.item} />
+        <span className="min-w-0">
+          <span className="block font-medium">{o.item}</span>
+          <span className="block text-xs text-faint">
+            {by.get(o.item)?.vendor?.name ?? o.category}
           </span>
-        </Field>
-        <Field label="Delivered on">{formatDate(o.delivered_date)}</Field>
-        <Field label="Return policy">
-          {o.refundable ? `${o.window_days} days` : "Not refundable"}
-          {o.policy_note && (
-            <span className="block text-xs text-subtle">{o.policy_note}</span>
-          )}
-        </Field>
-        <Field label="Return by">
-          {o.return_by ? (
-            <span className="flex flex-wrap items-center gap-2">
-              {formatDate(o.return_by)}
-              <Badge tone={o.return_open ? "success" : "neutral"}>
-                {o.return_open ? "Window open" : "Window closed"}
-              </Badge>
-            </span>
-          ) : (
-            "—"
-          )}
-        </Field>
-      </dl>
-      <div className="mt-5 flex flex-wrap gap-2 text-[13px]">
-        {o.refund_id && (
-          <Link
-            href="/refunds"
-            className="rounded-full border border-line-strong bg-surface px-3.5 py-1.5 transition-colors hover:border-accent hover:bg-accent/8"
-          >
-            Refund {o.refund_id} →
+        </span>
+      </span>
+    ),
+    sort: (o) => o.item,
+    csv: (o) => o.item,
+  },
+  {
+    id: "category",
+    header: "Category",
+    cell: (o) => <span className="text-subtle">{o.category}</span>,
+    sort: (o) => o.category,
+    csv: (o) => o.category,
+    from: "md",
+  },
+  {
+    id: "rating",
+    header: "Rating",
+    cell: (o) => <RatingInline product={by.get(o.item ?? "")} />,
+    sort: (o) => by.get(o.item ?? "")?.rating_avg ?? 0,
+    csv: (o) => by.get(o.item ?? "")?.rating_avg ?? null,
+    from: "md",
+  },
+  {
+    id: "amount",
+    header: "Amount",
+    align: "right",
+    cell: (o) => formatInr(o.amount_inr),
+    sort: (o) => o.amount_inr,
+    csv: (o) => o.amount_inr,
+  },
+  {
+    id: "status",
+    header: "Status",
+    cell: (o) => <OrderStatus status={o.status} />,
+    sort: (o) => o.status,
+    csv: (o) => o.status,
+  },
+  {
+    id: "delivered",
+    header: "Delivered",
+    cell: (o) => (
+      <span className="text-subtle">{formatDate(o.delivered_date)}</span>
+    ),
+    sort: (o) => o.delivered_date ?? "",
+    csv: (o) => o.delivered_date,
+    from: "lg",
+  },
+  {
+    id: "window",
+    header: "Return window",
+    cell: (o) =>
+      !o.refundable ? (
+        <Badge>No returns</Badge>
+      ) : o.return_by ? (
+        <Badge tone={o.return_open ? "success" : "neutral"}>
+          {o.return_open ? `Open until ${formatDate(o.return_by)}` : "Closed"}
+        </Badge>
+      ) : (
+        <span className="text-faint">—</span>
+      ),
+    csv: (o) =>
+      o.return_by ? `${o.return_open ? "open" : "closed"} ${o.return_by}` : "",
+    from: "lg",
+  },
+];
+
+/** Every order on the account: filter, sort, page, export, and open one for its policy and refund state. */
+export function OrdersList({
+  orders,
+  products,
+}: {
+  orders: Order[];
+  products: ProductInfo[];
+}) {
+  const byItem = useMemo(
+    () => new Map(products.map((p) => [p.item, p])),
+    [products],
+  );
+  const columns = useMemo(() => makeColumns(byItem), [byItem]);
+  return (
+    <DataTable
+      rows={orders}
+      columns={columns}
+      rowKey={(o) => o.order_id}
+      searchText={(o) => `${o.order_id} ${o.item} ${o.category} ${o.status}`}
+      searchPlaceholder="Search by order, item or category"
+      tabs={TABS}
+      defaultSort={{ id: "id", dir: "desc" }}
+      exportName="orders"
+      noun="orders"
+      emptyIcon={<BoxIcon />}
+      emptyTitle="No orders match"
+      emptyHint="Try another status or clear the search."
+      detailTitle={(o) => o.item}
+      detailSubtitle={(o) => `Order #${o.order_id}`}
+      renderDetail={(o) => (
+        <div className="space-y-5">
+          <ProductThumb src={o.image_url} name={o.item} size="lg" />
+          <DetailList
+            title="Order"
+            items={[
+              ["Status", <OrderStatus key="s" status={o.status} />],
+              [
+                "Amount",
+                <span key="a" className="font-medium tabular-nums">
+                  {formatInr(o.amount_inr)}
+                </span>,
+              ],
+              ["Category", o.category],
+              ["Delivered on", formatDate(o.delivered_date)],
+            ]}
+          />
+          <DetailList
+            title="Return policy"
+            items={[
+              [
+                "Window",
+                o.refundable ? `${o.window_days} days` : "Not refundable",
+              ],
+              ["Condition", o.policy_note ?? "—"],
+              ["Return by", o.return_by ? formatDate(o.return_by) : "—"],
+            ]}
+          />
+          <ProductPanel product={byItem.get(o.item ?? "")} />
+        </div>
+      )}
+      detailFooter={(o) => (
+        <>
+          <Link href="/chat" className={buttonClass("primary")}>
+            Ask the assistant about this order
           </Link>
-        )}
-        <Link
-          href="/chat"
-          className="rounded-full border border-line-strong bg-surface px-3.5 py-1.5 transition-colors hover:border-accent hover:bg-accent/8"
-        >
-          Ask the assistant about this order →
-        </Link>
-      </div>
-    </div>
+          {o.refund_id && (
+            <Link href="/refunds" className={buttonClass("secondary")}>
+              View refund {o.refund_id}
+            </Link>
+          )}
+        </>
+      )}
+    />
   );
 }

@@ -24,6 +24,6 @@ export default function RefundsPage() {
 
 async function Refunds() {
   await requireRole("user");
-  const { refunds } = await getOverview();
-  return <RefundsList refunds={refunds} />;
+  const { refunds, products } = await getOverview();
+  return <RefundsList refunds={refunds} products={products} />;
 }

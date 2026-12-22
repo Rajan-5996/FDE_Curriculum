@@ -62,7 +62,7 @@ export function DecisionButtons({
         <div className="space-y-1.5">
           <label
             htmlFor={`reason-${threadId}`}
-            className="block text-[13px] font-medium"
+            className="block text-[0.8125rem] font-medium"
           >
             Reason for rejecting{" "}
             <span className="font-normal text-subtle">
@@ -115,7 +115,7 @@ export function DecisionButtons({
       </div>
 
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[0.8125rem] text-danger">
           {error}
         </p>
       )}

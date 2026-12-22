@@ -3,6 +3,9 @@
 
 @layer base {
   html {
+    /* The whole UI is sized in rem, so this one line renders the app at 75% of the default scale,
+       the same as a 75% browser zoom. Change it to 100% to go back to full size. */
+    font-size: 75%;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
@@ -28,6 +31,18 @@
 }
 
 @layer utilities {
+  /* the sidebar's gradient panel; light text sits on it */
+  .side-surface {
+    background:
+      radial-gradient(120% 55% at 0% 0%, oklch(1 0 0 / 0.14), transparent 60%),
+      linear-gradient(
+        168deg,
+        var(--side-from),
+        var(--side-via) 55%,
+        var(--side-to)
+      );
+    color: white;
+  }
   .text-balance {
     text-wrap: balance;
   }
@@ -56,8 +71,6 @@
       border-color 0.25s;
   }
   .lift:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-pop);
     border-color: var(--line-strong);
   }
   /* a bar that grows from the left; width is set inline */
@@ -83,6 +96,12 @@
 @keyframes grow-x {
   from {
     transform: scaleX(0);
+  }
+}
+/* bars that rise from the baseline */
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
   }
 }
 @keyframes fade-in {

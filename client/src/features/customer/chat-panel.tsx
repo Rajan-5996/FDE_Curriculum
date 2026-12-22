@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -15,12 +14,7 @@ import { sendMessage } from "@/features/customer/actions";
 import { Markdown } from "@/features/customer/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  ClockIcon,
-  PlusIcon,
-  SendIcon,
-  SparkIcon,
-} from "@/components/ui/icons";
+import { ClockIcon, SendIcon, SparkIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import type { ChatResponse, PendingAction, ThreadMessage } from "@/lib/types";
 
@@ -41,7 +35,6 @@ const SUGGESTIONS = [
 /** One conversation. With no props it is a blank new chat; the chat page passes a saved one to reopen it. */
 export function ChatPanel({
   threadId: initialThreadId,
-  title,
   initialMessages = [],
   initialPending = null,
 }: {
@@ -125,34 +118,9 @@ export function ChatPanel({
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-canvas">
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-lg text-accent-strong">
-            <SparkIcon />
-          </span>
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-[15px] font-semibold tracking-tight">
-              {title ?? "New chat"}
-            </p>
-            <p className="flex items-center gap-1.5 text-xs text-subtle">
-              <span className="size-1.5 rounded-full bg-success" /> Assistant
-              online
-            </p>
-          </div>
-        </div>
-        {messages.length > 0 && (
-          <Link
-            href="/chat"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-subtle transition-colors hover:bg-muted hover:text-fg"
-          >
-            <PlusIcon /> New chat
-          </Link>
-        )}
-      </div>
-
       <div
         ref={scroller}
-        className="scroll-soft flex-1 space-y-5 overflow-y-auto px-5 py-6 *:mx-auto *:w-full *:max-w-3xl"
+        className="scroll-soft flex-1 space-y-5 overflow-y-auto px-5 pt-16 pb-6 *:mx-auto *:w-full *:max-w-3xl"
         aria-live="polite"
         aria-label="Conversation"
       >
@@ -176,7 +144,7 @@ export function ChatPanel({
                   key={s}
                   type="button"
                   onClick={() => void send(s)}
-                  className="rounded-full border border-line-strong bg-surface px-3.5 py-2 text-[13px] text-fg transition-colors hover:border-accent hover:bg-accent/8"
+                  className="rounded-full border border-line-strong bg-surface px-3.5 py-2 text-[0.8125rem] text-fg transition-colors hover:border-accent hover:bg-accent/8"
                 >
                   {s}
                 </button>
@@ -202,7 +170,7 @@ export function ChatPanel({
                 )}
               >
                 {m.from === "you" ? (
-                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+                  <p className="whitespace-pre-wrap text-[0.9375rem] leading-relaxed">
                     {m.text}
                   </p>
                 ) : (
@@ -277,7 +245,7 @@ export function ChatPanel({
             rows={1}
             maxLength={2000}
             placeholder="Ask about an order, a refund or our policy…"
-            className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] outline-none placeholder:text-faint [field-sizing:content]"
+            className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] outline-none placeholder:text-faint [field-sizing:content]"
           />
           <Button
             type="submit"
@@ -288,9 +256,6 @@ export function ChatPanel({
             <SendIcon className="text-lg" />
           </Button>
         </div>
-        <p className="mt-2 px-1 text-xs text-faint">
-          Enter to send · Shift + Enter for a new line
-        </p>
       </form>
     </section>
   );

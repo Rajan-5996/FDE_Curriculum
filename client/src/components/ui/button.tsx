@@ -12,10 +12,10 @@ const VARIANTS = {
 } as const;
 
 const SIZES = {
-  sm: "h-8 gap-1.5 rounded-lg px-3 text-[13px]",
-  md: "h-10 gap-2 rounded-xl px-4 text-sm",
-  lg: "h-12 gap-2 rounded-xl px-5 text-[15px]",
-  icon: "size-10 rounded-xl",
+  sm: "h-8 gap-1.5 rounded-md px-3 text-[0.8125rem]",
+  md: "h-9 gap-2 rounded-md px-4 text-sm",
+  lg: "h-11 gap-2 rounded-md px-5 text-[0.9375rem]",
+  icon: "size-9 rounded-md",
 } as const;
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -23,6 +23,14 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: keyof typeof SIZES;
   loading?: boolean;
 };
+
+/** The classes of a button, for a <Link> that should look like one. */
+export function buttonClass(
+  variant: keyof typeof VARIANTS = "secondary",
+  size: keyof typeof SIZES = "sm",
+) {
+  return `inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-colors ${VARIANTS[variant]} ${SIZES[size]}`;
+}
 
 export function Button({
   variant = "primary",

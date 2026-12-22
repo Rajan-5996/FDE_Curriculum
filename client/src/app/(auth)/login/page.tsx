@@ -19,7 +19,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             <h1 className="text-[1.75rem] font-semibold tracking-tight text-balance">
               Welcome back
             </h1>
-            <p className="text-[15px] text-pretty text-subtle">
+            <p className="text-[0.9375rem] text-pretty text-subtle">
               Sign in to your account to continue.
             </p>
           </div>
@@ -30,7 +30,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 
           <LoginForm />
 
-          <p className="mt-8 text-center text-[13px] text-faint">
+          <p className="mt-8 text-center text-[0.8125rem] text-faint">
             Trouble signing in? Ask your administrator to reset your password.
           </p>
         </div>

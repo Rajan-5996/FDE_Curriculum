@@ -2,16 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import {
-  ChatIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-  PlusIcon,
-} from "@/components/ui/icons";
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
+import { ChatIcon, PlusIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { at } from "@/lib/motion";
-import { CHATS_COOKIE } from "@/lib/sidebar";
+import { panels, useChatSlot, useChatsOpen } from "@/lib/panels";
 import type { ThreadSummary } from "@/lib/types";
 
 type Item = ThreadSummary & { ago: string };
@@ -22,7 +17,7 @@ function SessionLink({ t, active }: { t: Item; active: boolean }) {
       href={`/chat/${t.thread_id}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "block rounded-xl px-3 py-2.5 transition-colors",
+        "block rounded-md px-3 py-2.5 transition-colors",
         active ? "bg-accent/12" : "hover:bg-muted",
       )}
     >
@@ -47,110 +42,127 @@ function SessionLink({ t, active }: { t: Item; active: boolean }) {
   );
 }
 
-/**
- * The secondary sidebar: every saved chat session. Folds down to a thin rail (state kept in a cookie).
- * On small screens it becomes a "Chat history" drawer above the conversation.
- */
-export function ChatSessions({
+/** Header (new chat icon) and the list of sessions. Shown docked on big screens, as an overlay on small ones. */
+function PanelBody({
   threads,
-  defaultCollapsed = false,
+  activeId,
 }: {
   threads: Item[];
-  defaultCollapsed?: boolean;
+  activeId: string | null;
 }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-[var(--topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-line px-3">
+        <p className="px-1 text-sm font-semibold tracking-tight">Chats</p>
+        <div className="flex gap-1">
+          <Link
+            href="/chat"
+            aria-label="New chat"
+            title="New chat"
+            className="inline-flex size-8 items-center justify-center rounded-md bg-accent text-lg text-accent-fg transition-colors hover:bg-accent-strong"
+          >
+            <PlusIcon />
+          </Link>
+        </div>
+      </div>
+      <div className="scroll-soft flex-1 overflow-y-auto p-2">
+        {threads.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-pretty text-subtle">
+            Your conversations will be saved here.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {threads.map((t) => (
+              <li key={t.thread_id}>
+                <SessionLink t={t} active={t.thread_id === activeId} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The secondary sidebar: every saved chat session. Fully closable, no rail left behind.
+ * - Big screens (lg and up): a full-height column beside the main sidebar (drawn in the app frame), which
+ *   squeezes the top bar and the conversation together.
+ * - Small screens: an overlay that slides over the conversation and the top bar; picking a chat closes it.
+ * Opened by the "Chats" button over the chat, or by the Assistant option in the main sidebar.
+
+ */
+export function ChatSessions({ threads }: { threads: Item[] }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const open = useChatsOpen();
+  const slot = useChatSlot();
   const activeId = pathname.startsWith("/chat/")
     ? pathname.split("/")[2]
     : null;
 
-  function toggle() {
-    const next = !collapsed;
-    setCollapsed(next);
-    document.cookie = `${CHATS_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
-  }
-
-  const list =
-    threads.length === 0 ? (
-      <p className="px-3 py-6 text-center text-sm text-pretty text-subtle">
-        Your conversations will be saved here.
-      </p>
-    ) : (
-      <ul className="space-y-1">
-        {threads.map((t, i) => (
-          <li key={t.thread_id} className="reveal" style={at(i)}>
-            <SessionLink t={t} active={t.thread_id === activeId} />
-          </li>
-        ))}
-      </ul>
-    );
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) =>
+      e.key === "Escape" && panels.setChats(false);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
 
   return (
     <>
-      <aside
-        aria-label="Chat sessions"
-        data-collapsed={collapsed}
+      {/* big screens: the app frame's full-height column, so the top bar is squeezed too */}
+      {slot &&
+        createPortal(
+          <div className="h-full w-72">
+            <PanelBody threads={threads} activeId={activeId} />
+          </div>,
+          slot,
+        )}
+
+      <button
+        type="button"
+        onClick={() => panels.setChats(true)}
+        aria-expanded={open}
         className={cn(
-          "hidden shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)] md:flex",
-          collapsed ? "w-14" : "w-72",
+          "absolute top-3 left-3 z-10 inline-flex h-9 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-[0.8125rem] font-medium text-subtle shadow-card transition-colors hover:bg-muted hover:text-fg",
+          open && "lg:hidden",
+        )}
+      >
+        <ChatIcon className="text-base" /> Chats
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[0.6875rem] text-faint tabular-nums">
+          {threads.length}
+        </span>
+      </button>
+
+      {/* small screens: overlay, always mounted so it can slide both ways */}
+      <div
+        inert={!open}
+        onClick={(e) =>
+          (e.target as HTMLElement).closest("a") && panels.setChats(false)
+        }
+        className={cn(
+          "fixed inset-0 z-40 transition-[visibility] duration-300 lg:hidden",
+          open ? "visible" : "invisible",
         )}
       >
         <div
+          aria-hidden="true"
+          onClick={() => panels.setChats(false)}
           className={cn(
-            "flex items-center gap-2 p-3",
-            collapsed ? "flex-col" : "justify-between",
+            "absolute inset-0 bg-black/30 transition-opacity duration-300",
+            open ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <aside
+          aria-label="Chat sessions"
+          className={cn(
+            "absolute inset-y-0 left-0 w-80 max-w-[88%] border-r border-line bg-surface shadow-pop transition-transform duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)]",
+            open ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          {!collapsed && (
-            <p className="px-1 text-sm font-semibold tracking-tight">Chats</p>
-          )}
-          <div className={cn("flex gap-1", collapsed && "flex-col")}>
-            <Link
-              href="/chat"
-              aria-label="New chat"
-              title="New chat"
-              className="inline-flex size-9 items-center justify-center rounded-xl bg-accent text-lg text-accent-fg shadow-sm transition-colors hover:bg-accent-strong"
-            >
-              <PlusIcon />
-            </Link>
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand chat list" : "Collapse chat list"}
-              title={collapsed ? "Expand chat list" : "Collapse chat list"}
-              className="inline-flex size-9 items-center justify-center rounded-xl text-lg text-subtle transition-colors hover:bg-muted hover:text-fg"
-            >
-              {collapsed ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}
-            </button>
-          </div>
-        </div>
-        {collapsed ? (
-          <div className="flex flex-1 flex-col items-center gap-1 py-1 text-lg text-faint">
-            <ChatIcon />
-            <span className="text-xs tabular-nums">{threads.length}</span>
-          </div>
-        ) : (
-          <div className="scroll-soft flex-1 overflow-y-auto px-2 pb-3">
-            {list}
-          </div>
-        )}
-      </aside>
-
-      <details className="group shrink-0 border-b border-line bg-surface md:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium">
-          <span>Chat history ({threads.length})</span>
-          <Link
-            href="/chat"
-            className="inline-flex items-center gap-1 text-[13px] text-accent-strong"
-          >
-            <PlusIcon /> New chat
-          </Link>
-        </summary>
-        <div className="scroll-soft max-h-64 overflow-y-auto px-2 pb-3">
-          {list}
-        </div>
-      </details>
+          <PanelBody threads={threads} activeId={activeId} />
+        </aside>
+      </div>
     </>
   );
 }

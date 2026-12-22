@@ -43,7 +43,7 @@ export function FilterTabs<T extends string>({
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "relative z-10 flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+            "relative z-10 flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors",
             o.value === value ? "text-fg" : "text-subtle hover:text-fg",
           )}
         >

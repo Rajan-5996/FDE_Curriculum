@@ -49,5 +49,7 @@ export function Markdown({ text }: { text: string }) {
   }
   flush();
 
-  return <div className="space-y-2 text-[15px] leading-relaxed">{blocks}</div>;
+  return (
+    <div className="space-y-2 text-[0.9375rem] leading-relaxed">{blocks}</div>
+  );
 }

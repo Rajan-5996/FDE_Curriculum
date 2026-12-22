@@ -77,7 +77,7 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
         />
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid items-stretch gap-6 lg:grid-cols-12">
         <section
           aria-label="Approval queue"
           className="space-y-4 lg:col-span-8"

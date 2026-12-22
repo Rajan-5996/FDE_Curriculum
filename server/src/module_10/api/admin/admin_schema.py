@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from module_10.api.customer.customer_schema import ProductOut
+
 
 class AdminStats(BaseModel):
     customers: int
@@ -26,6 +28,7 @@ class AdminRefund(BaseModel):
     requested_on: date
     decided_by: str | None = None
     reason: str
+    image_url: str | None = None
 
 
 class AdminTicket(BaseModel):
@@ -64,3 +67,4 @@ class AdminOverview(BaseModel):
     tickets: list[AdminTicket]
     customers: list[AdminCustomer]
     activity: list[AdminActivity]
+    products: list[ProductOut]  # the products on the refund requests

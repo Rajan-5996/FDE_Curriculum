@@ -24,6 +24,6 @@ export default function RefundrequestsPage() {
 
 async function Refundrequests() {
   await requireRole("admin");
-  const { refunds } = await getAdminOverview();
-  return <RefundRequests refunds={refunds} />;
+  const { refunds, products } = await getAdminOverview();
+  return <RefundRequests refunds={refunds} products={products} />;
 }

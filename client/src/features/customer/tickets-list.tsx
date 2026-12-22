@@ -1,42 +1,95 @@
+"use client";
+
 import { Priority, TICKET_TYPE } from "@/features/customer/status";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable, type Column, type Tab } from "@/components/ui/data-table";
+import { DetailList } from "@/components/ui/detail-list";
 import { TicketIcon } from "@/components/ui/icons";
 import { formatDate } from "@/lib/format";
-import { at } from "@/lib/motion";
 import type { Ticket } from "@/lib/types";
 
+const TABS: Tab<Ticket>[] = [
+  { value: "all", label: "All", test: () => true },
+  {
+    value: "complaint",
+    label: "Complaints",
+    test: (t) => t.type === "complaint",
+  },
+  {
+    value: "human_agent",
+    label: "Human agent",
+    test: (t) => t.type === "human_agent",
+  },
+  { value: "high", label: "High priority", test: (t) => t.priority === "high" },
+];
+
+const COLUMNS: Column<Ticket>[] = [
+  {
+    id: "id",
+    header: "Ticket",
+    cell: (t) => <span className="font-mono text-[0.8125rem]">#{t.id}</span>,
+    sort: (t) => t.id,
+    csv: (t) => t.id,
+  },
+  {
+    id: "type",
+    header: "Type",
+    cell: (t) => <Badge>{TICKET_TYPE[t.type] ?? t.type}</Badge>,
+    sort: (t) => t.type,
+    csv: (t) => t.type,
+  },
+  {
+    id: "priority",
+    header: "Priority",
+    cell: (t) => <Priority priority={t.priority} />,
+    sort: (t) => t.priority,
+    csv: (t) => t.priority,
+  },
+  {
+    id: "summary",
+    header: "Summary",
+    cell: (t) => (
+      <span className="line-clamp-1 max-w-md text-subtle">{t.summary}</span>
+    ),
+    csv: (t) => t.summary,
+    from: "md",
+  },
+  {
+    id: "created",
+    header: "Created",
+    cell: (t) => <span className="text-subtle">{formatDate(t.created)}</span>,
+    sort: (t) => t.created,
+    csv: (t) => t.created,
+  },
+];
+
 export function TicketsList({ tickets }: { tickets: Ticket[] }) {
-  if (tickets.length === 0)
-    return (
-      <Card className="reveal" style={at(1)}>
-        <EmptyState icon={<TicketIcon />} title="No tickets">
-          Ask the assistant to talk to a person, or tell it about a problem, and
-          the ticket shows up here.
-        </EmptyState>
-      </Card>
-    );
   return (
-    <ul className="space-y-3">
-      {tickets.map((t, i) => (
-        <li key={t.id} className="reveal" style={at(i + 1)}>
-          <Card className="lift flex flex-wrap items-start gap-4 p-5">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-lg text-accent-strong">
-              <TicketIcon />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[15px] font-medium">Ticket #{t.id}</p>
-                <Badge>{TICKET_TYPE[t.type] ?? t.type}</Badge>
-                <Priority priority={t.priority} />
-              </div>
-              <p className="text-sm text-pretty text-subtle">{t.summary}</p>
-            </div>
-            <p className="text-xs text-faint">{formatDate(t.created)}</p>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <DataTable
+      rows={tickets}
+      columns={COLUMNS}
+      rowKey={(t) => String(t.id)}
+      searchText={(t) => `${t.id} ${t.type} ${t.priority} ${t.summary}`}
+      searchPlaceholder="Search tickets"
+      tabs={TABS}
+      defaultSort={{ id: "created", dir: "desc" }}
+      exportName="tickets"
+      noun="tickets"
+      emptyIcon={<TicketIcon />}
+      emptyTitle="No tickets"
+      emptyHint="Ask the assistant to talk to a person, or tell it about a problem, and the ticket shows up here."
+      detailTitle={(t) => `Ticket #${t.id}`}
+      detailSubtitle={(t) => TICKET_TYPE[t.type] ?? t.type}
+      renderDetail={(t) => (
+        <DetailList
+          items={[
+            ["Type", TICKET_TYPE[t.type] ?? t.type],
+            ["Priority", <Priority key="p" priority={t.priority} />],
+            ["Created", formatDate(t.created)],
+            ["Summary", t.summary],
+          ]}
+        />
+      )}
+    />
   );
 }

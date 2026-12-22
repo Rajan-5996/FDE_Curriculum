@@ -53,7 +53,7 @@ export function ApprovalCard({
                 {outcome.decision === "approve" ? <CheckIcon /> : <CrossIcon />}
                 {outcome.decision === "approve" ? "Approved" : "Rejected"}
               </Badge>
-              <p className="text-[13px] leading-relaxed text-pretty text-subtle">
+              <p className="text-[0.8125rem] leading-relaxed text-pretty text-subtle">
                 {outcome.reply}
               </p>
             </div>

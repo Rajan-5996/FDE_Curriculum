@@ -15,7 +15,7 @@ export function EmptyState({
         {icon}
       </span>
       <div className="space-y-1">
-        <p className="text-[15px] font-medium text-fg">{title}</p>
+        <p className="text-[0.9375rem] font-medium text-fg">{title}</p>
         {children && (
           <p className="mx-auto max-w-sm text-sm text-pretty text-subtle">
             {children}

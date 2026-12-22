@@ -6,7 +6,7 @@ export function ActionSummary({ action }: { action: PendingAction }) {
   const rows = describeAction(action);
   return (
     <div className="space-y-2">
-      <p className="text-[15px] font-semibold tracking-tight">
+      <p className="text-[0.9375rem] font-semibold tracking-tight">
         {toolLabel(action.tool)}
       </p>
       {rows.length > 0 && (

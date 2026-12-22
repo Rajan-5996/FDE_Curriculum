@@ -8,7 +8,8 @@ from module_10.api.admin.admin_schema import (
     AdminStats,
     AdminTicket,
 )
-from module_10.db.models import Customer, McpCallLog, Order, Refund, Ticket
+from module_10.api.customer.product_info import products_for
+from module_10.db.models import Customer, McpCallLog, Order, Product, Refund, Ticket
 from module_10.db.session import SessionLocal
 
 
@@ -18,6 +19,7 @@ def overview() -> AdminOverview:
         customers = db.scalars(select(Customer).order_by(Customer.customer_id)).all()
         orders = db.scalars(select(Order)).all()
         refunds = db.scalars(select(Refund).order_by(Refund.requested_on.desc(), Refund.refund_id.desc())).all()
+        images = {p.item: p.image_url for p in db.scalars(select(Product)).all()}
         tickets = db.scalars(select(Ticket).order_by(Ticket.created.desc())).all()
         activity = db.scalars(
             select(McpCallLog).where(McpCallLog.event == "tool_call").order_by(McpCallLog.id.desc()).limit(30)
@@ -53,6 +55,7 @@ def overview() -> AdminOverview:
                 requested_on=r.requested_on,
                 decided_by=r.decided_by,
                 reason=r.reason,
+                image_url=images.get(by_order[r.order_id].item) if r.order_id in by_order else None,
             )
             for r in refunds
         ],
@@ -90,4 +93,5 @@ def overview() -> AdminOverview:
             )
             for a in activity
         ],
+        products=products_for(db, {by_order[r.order_id].item for r in refunds if r.order_id in by_order}),
     )
