@@ -7,6 +7,7 @@ class AgentState(MessagesState):
     """`messages` (from MessagesState) holds the conversation; the rest is set along the way."""
 
     customer_id: str
+    role: str  # "user" (a customer) or "admin": from the login, never from the message
     user_message: str
     intent: str
     intent_confidence: float
