@@ -18,6 +18,13 @@ export type PendingAction = {
   approver: string;
 };
 
+/** A product picture that goes with an assistant reply (taken from the tools' results). */
+export type ChatImage = {
+  item: string;
+  image_url: string;
+  order_id: string | null;
+};
+
 export type ChatResponse = {
   thread_id: string;
   reply: string;
@@ -27,6 +34,7 @@ export type ChatResponse = {
   ticket_id: string | null;
   amount_inr: number | null;
   pending_approval: PendingAction[];
+  images?: ChatImage[];
 };
 
 export type PendingItem = {
@@ -156,7 +164,11 @@ export type ThreadSummary = {
   waiting: boolean;
 };
 
-export type ThreadMessage = { role: "user" | "assistant"; content: string };
+export type ThreadMessage = {
+  role: "user" | "assistant";
+  content: string;
+  images?: ChatImage[];
+};
 
 export type ThreadDetail = {
   thread_id: string;
@@ -199,4 +211,106 @@ export type AdminOverview = {
   customers: AdminCustomer[];
   activity: AdminActivity[];
   products: ProductInfo[];
+};
+
+// Lineage: how customers, orders, products, vendors and refunds connect (admin screens)
+export type VendorRef = {
+  vendor_id: number;
+  name: string;
+  city: string;
+  state: string;
+};
+export type RefundRef = {
+  refund_id: string;
+  status: string;
+  amount_inr: number;
+  requested_on: string;
+  reason: string;
+  decided_by: string | null;
+};
+export type LineageOrder = {
+  order_id: string;
+  customer_id: string;
+  customer_name: string;
+  item: string;
+  category: string;
+  amount_inr: number;
+  status: string;
+  delivered_date: string | null;
+  image_url: string | null;
+  vendor: VendorRef | null;
+  rating_avg: number | null;
+  review_count: number;
+  refund: RefundRef | null;
+};
+export type Totals = {
+  orders: number;
+  spent_inr: number;
+  refunds: number;
+  refunded_inr: number;
+  /** share of the orders that have a refund, 0 to 1 */
+  refund_rate: number;
+};
+export type VendorLink = VendorRef & {
+  orders: number;
+  spent_inr: number;
+  refunds: number;
+  refund_inr: number;
+};
+export type CustomerLink = {
+  customer_id: string;
+  name: string;
+  city: string;
+  orders: number;
+  spent_inr: number;
+  refunds: number;
+  refund_inr: number;
+};
+export type ProductLink = {
+  item: string;
+  category: string;
+  image_url: string | null;
+  orders: number;
+  refunds: number;
+  refund_inr: number;
+  rating_avg: number | null;
+  review_count: number;
+};
+export type Address = {
+  address_id: number;
+  label: string;
+  recipient: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postal_code: string;
+  is_default: boolean;
+};
+export type CustomerLineage = {
+  customer: {
+    customer_id: string;
+    name: string;
+    email: string;
+    city: string;
+    preferred_language: string;
+  };
+  totals: Totals;
+  addresses: Address[];
+  orders: LineageOrder[];
+  tickets: (Ticket & { type: string })[];
+  vendors: VendorLink[];
+};
+export type AdminVendor = Vendor & {
+  products: number;
+  customers: number;
+  totals: Totals;
+  rating_avg: number | null;
+  review_count: number;
+};
+export type VendorLineage = {
+  vendor: AdminVendor;
+  products: ProductLink[];
+  customers: CustomerLink[];
+  orders: LineageOrder[];
 };

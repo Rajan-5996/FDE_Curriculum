@@ -7,6 +7,7 @@ import { RequestsCard } from "@/features/customer/requests-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProductThumb } from "@/components/ui/product-thumb";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   BoxIcon,
@@ -183,6 +184,7 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
                 key={o.order_id}
                 className="flex items-center gap-3 px-5 py-3.5"
               >
+                <ProductThumb src={o.image_url} name={o.item} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{o.item}</p>
                   <p className="text-xs text-faint">
@@ -214,6 +216,7 @@ export async function CustomerDashboard({ user }: { user: SessionUser }) {
                   key={r.refund_id}
                   className="flex items-center gap-3 px-5 py-3.5"
                 >
+                  <ProductThumb src={r.image_url} name={r.item ?? "Product"} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
                       {r.item ?? `Order #${r.order_id}`}

@@ -179,7 +179,13 @@ const STATUS = [
 ] as const;
 
 /** A donut of the customer's refunds by status, with the count and amount for each beside it. */
-export function RefundDonut({ refunds }: { refunds: Refund[] }) {
+export function RefundDonut({
+  refunds,
+  subtitle = "All refund requests on your account",
+}: {
+  refunds: Refund[];
+  subtitle?: string;
+}) {
   const rows = STATUS.map((s) => {
     const items = refunds.filter((r) => r.status === s.status);
     return {
@@ -198,9 +204,7 @@ export function RefundDonut({ refunds }: { refunds: Refund[] }) {
       <CardHeader>
         <div>
           <CardTitle>Refunds by status</CardTitle>
-          <p className="mt-0.5 text-xs text-faint">
-            All refund requests on your account
-          </p>
+          <p className="mt-0.5 text-xs text-faint">{subtitle}</p>
         </div>
       </CardHeader>
       {total === 0 ? (

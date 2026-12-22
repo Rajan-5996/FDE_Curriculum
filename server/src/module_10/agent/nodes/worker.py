@@ -17,8 +17,9 @@ File access is blocked, in layers (the library does not allow removing its file 
 2. a deny-all permission rule for read and write on every path rejects any such call anyway;
 3. no disk backend is given, so the agent only has an empty in-memory state, never real files.
 
-Output: the agent must finish with a fixed structure (`WorkerOutput`: reply, status, order_id,
-ticket_id, amount_inr), returned through a structured-output tool that works with any provider.
+Output: the agent's last message is its reply, as plain text, so the provider streams it token by token
+(a reply hidden inside a tool call arrives as one block of JSON and cannot be streamed). The status, order
+id, ticket id and amount are read from the tool results afterwards (`outcome_from` in core/output.py).
 
 Prompt caching: providers cache the longest identical prefix of a request, so the prompt is ordered
 from most to least stable: system prompt (the skill), tools, then the conversation summary, recent
@@ -40,16 +41,18 @@ from deepagents import (
     create_deep_agent,
     register_harness_profile,
 )
+from langgraph.config import get_stream_writer
+from langgraph.constants import TAG_NOSTREAM
 from langchain.agents.middleware import ClearToolUsesEdit, ContextEditingMiddleware
-from langchain.agents.structured_output import ToolStrategy
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 
 from module_10.agent.config import load_worker_config
 from module_10.agent.core.approvals import interrupt_on_for
-from module_10.agent.core.output import Usage, WorkerOutput
+from module_10.agent.core.output import Usage, WorkerOutput, outcome_from, text_of
 from module_10.agent.core.state import AgentState
+from module_10.agent.core.token_relay import TokenRelay
 from module_10.agent.system_prompt import SYSTEM_PROMPT
 from module_10.config import BIFROST_API_KEY, BIFROST_URL
 
@@ -75,6 +78,7 @@ TOOL_RESULTS_KEPT = 3
 
 DENY_ALL_FILES = [FilesystemPermission(operations=["read", "write"], paths=["/**"], mode="deny")]
 CUSTOMER_HEADER = "x-mcp-customer-id"
+ROLE_HEADER = "x-mcp-role"
 FALLBACK_REPLY = "Sorry, I could not complete that. A human agent will follow up."
 
 SUMMARY_SYSTEM = (
@@ -92,14 +96,23 @@ model = ChatOpenAI(
     max_tokens=CONFIG.max_tokens,
     timeout=CONFIG.request_timeout_seconds,
     max_retries=1,
+    streaming=True,  # ask the provider for a token stream (the gateway passes it through)
+    stream_usage=True,  # and still report token counts at the end of the stream
 )
 
 
 async def _add_customer(request, handler):
     """Tell the MCP server which customer a tool call is for (the gateway forwards this header)."""
     config = getattr(request.runtime, "config", None) or {}
-    customer_id = (config.get("configurable") or {}).get("customer_id", "")
-    return await handler(request.override(headers={**(request.headers or {}), CUSTOMER_HEADER: customer_id}))
+    configurable = config.get("configurable") or {}
+    headers = {
+        **(request.headers or {}),
+        CUSTOMER_HEADER: configurable.get("customer_id", ""),
+        # The tool server refuses admin tools unless this says admin. It comes from the login (see the chat
+        # controller), never from the model, and the gateway only forwards headers it is configured to allow.
+        ROLE_HEADER: configurable.get("role", "user"),
+    }
+    return await handler(request.override(headers=headers))
 
 
 _gateway = MultiServerMCPClient(
@@ -141,7 +154,6 @@ def build_agent(llm, system_prompt: str, tools: list[Any], name: str):
         tools=tools,
         system_prompt=system_prompt,
         permissions=DENY_ALL_FILES,
-        response_format=ToolStrategy(WorkerOutput),
         middleware=[
             ContextEditingMiddleware(
                 edits=[ClearToolUsesEdit(trigger=TOOL_TRIM_TRIGGER_TOKENS, keep=TOOL_RESULTS_KEPT)]
@@ -168,7 +180,7 @@ def _system_prompt(state: AgentState) -> str:
 
 
 def _text(message) -> str:
-    return message.content if isinstance(message.content, str) else ""
+    return text_of(message.content)
 
 
 def _context(state: AgentState) -> list[tuple[str, str]]:
@@ -197,7 +209,8 @@ async def _compress(state: AgentState) -> dict:
         ("user", f"Earlier summary: {state.get('summary') or 'none'}\n\nNew messages:\n{transcript}"),
     ]
     try:
-        reply = await model.bind(max_tokens=CONFIG.summary_max_tokens).ainvoke(prompt)
+        # TAG_NOSTREAM keeps the summary out of the customer's token stream (see api/chat/chat_stream.py)
+        reply = await model.bind(max_tokens=CONFIG.summary_max_tokens).with_config(tags=[TAG_NOSTREAM]).ainvoke(prompt)
     except Exception:
         return {}
     summary = _text(reply).strip()
@@ -218,33 +231,53 @@ def _usage(messages: list) -> dict:
     return total.model_dump()
 
 
-def _output(result: dict) -> WorkerOutput:
-    structured = result.get("structured_response")
-    if isinstance(structured, WorkerOutput):
-        return structured
-    text = next(
-        (_text(m) for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m)),
-        FALLBACK_REPLY,
-    )
-    return WorkerOutput(reply=text, status="needs_human")
+def _output(result: dict, intent: str) -> WorkerOutput:
+    """The last thing the agent said is the reply; this turn's tool calls give the rest."""
+    last = next((m for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m).strip()), None)
+    turn = result["messages"][_turn_start(result["messages"]) :]
+    return outcome_from(turn, _text(last).strip() if last else FALLBACK_REPLY, intent)
+
+
+def _turn_start(messages: list) -> int:
+    """Index of this turn's first message: the agent is given only the recent context, then the new message."""
+    return max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+
+
+async def _run_agent(agent, payload: dict, config: dict) -> dict:
+    """Run the agent and return its final state, writing its tokens to the graph's custom stream as they come.
+
+    The tokens are for the streaming chat endpoint; when nobody listens (POST /chat) the writer does nothing.
+    """
+    write, relay, final = get_stream_writer(), TokenRelay(), {}
+    async for mode, data in agent.astream(payload, config, stream_mode=["messages", "values"]):
+        if mode == "values":
+            final = data
+            continue
+        chunk, metadata = data
+        if TAG_NOSTREAM in (metadata.get("tags") or ()):
+            continue
+        for event in relay.feed(chunk):
+            write(event)
+    return final
 
 
 async def worker(state: AgentState) -> dict:
     tools = await _tools_for(state.get("tools", []))
     agent = _get_agent(state["intent"], _system_prompt(state), tools)
-    result = await agent.ainvoke(
+    result = await _run_agent(
+        agent,
         {"messages": [*_context(state), ("user", state["user_message"])]},
         {
-            "configurable": {"customer_id": state["customer_id"]},
+            "configurable": {"customer_id": state["customer_id"], "role": state.get("role", "user")},
             "recursion_limit": CONFIG.recursion_limit,
         },
     )
-    output = _output(result)
+    output = _output(result, state["intent"])
     update = {
         "reply": output.reply,
         "output": output.model_dump(),
         "usage": _usage(result["messages"]),
-        "messages": [AIMessage(output.reply)],
+        "messages": [AIMessage(output.reply, additional_kwargs={"images": [i.model_dump() for i in output.images]})],
     }
     compressed = await _compress(state)
     if compressed:

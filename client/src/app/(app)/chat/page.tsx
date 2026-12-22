@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ChatPanel } from "@/features/customer/chat-panel";
-import { requireRole } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Assistant · Refund Desk" };
 
@@ -14,6 +14,6 @@ export default function NewChatPage() {
 }
 
 async function NewChat() {
-  await requireRole("user");
-  return <ChatPanel key="new" />;
+  const user = await requireSession();
+  return <ChatPanel key="new" mode={user.role} />;
 }

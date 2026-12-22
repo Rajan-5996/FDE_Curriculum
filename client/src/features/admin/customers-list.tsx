@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { DetailList } from "@/components/ui/detail-list";
@@ -14,7 +16,12 @@ const COLUMNS: Column<AdminCustomer>[] = [
     cell: (c) => (
       <span className="flex items-center gap-2.5">
         <Avatar name={c.name} className="size-7 text-xs" />
-        <span className="font-medium">{c.name}</span>
+        <Link
+          href={`/admin/customers/${c.customer_id}`}
+          className="font-medium hover:text-accent-strong hover:underline"
+        >
+          {c.name}
+        </Link>
       </span>
     ),
     sort: (c) => c.name,
@@ -99,6 +106,14 @@ export function CustomersList({ customers }: { customers: AdminCustomer[] }) {
       emptyTitle="No customers match"
       detailTitle={(c) => c.name}
       detailSubtitle={(c) => c.customer_id}
+      detailFooter={(c) => (
+        <Link
+          href={`/admin/customers/${c.customer_id}`}
+          className={buttonClass("primary")}
+        >
+          View lineage
+        </Link>
+      )}
       renderDetail={(c) => (
         <div className="space-y-5">
           <DetailList

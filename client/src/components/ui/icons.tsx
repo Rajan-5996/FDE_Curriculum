@@ -190,3 +190,8 @@ export const UnpinIcon = (p: IconProps) => (
     <path d="M9 4h6l-1 5 3 3v1H7v-1l3-3-1-5ZM12 13v7M4 4l16 16" />
   </Icon>
 );
+export const StoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12.5V20h13v-7.5M10 20v-4.5h4V20" />
+  </Icon>
+);

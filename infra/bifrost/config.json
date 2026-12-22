@@ -310,7 +310,8 @@
           "Authorization": "env.MCP_REFUND_AUTHORIZATION"
         },
         "allowed_extra_headers": [
-          "x-mcp-customer-id"
+          "x-mcp-customer-id",
+          "x-mcp-role"
         ],
         "tools_to_execute": [
           "*"

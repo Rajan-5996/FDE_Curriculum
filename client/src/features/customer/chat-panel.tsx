@@ -10,50 +10,94 @@ import {
 } from "react";
 import { ActionSummary } from "@/features/approvals/action-summary";
 import { DecisionButtons } from "@/features/approvals/decision-buttons";
-import { sendMessage } from "@/features/customer/actions";
+import { ChatImages } from "@/features/customer/chat-images";
 import { Markdown } from "@/features/customer/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ClockIcon, SendIcon, SparkIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import type { ChatResponse, PendingAction, ThreadMessage } from "@/lib/types";
+import { readEvents } from "@/lib/sse";
+import { createTyper } from "@/lib/typer";
+import type {
+  ChatImage,
+  ChatResponse,
+  PendingAction,
+  ThreadMessage,
+} from "@/lib/types";
 
 type Message = {
   id: number;
   from: "you" | "assistant";
   text: string;
+  images?: ChatImage[];
   error?: boolean;
 };
 
-const SUGGESTIONS = [
-  "Show me my recent orders",
-  "What is the status of my refunds?",
-  "Is my last order eligible for a refund?",
-  "What is your refund policy?",
-];
+export type ChatMode = "user" | "admin";
+
+/** What each kind of login sees on an empty chat: the intro, the box hint and a few questions to start with. */
+const COPY: Record<
+  ChatMode,
+  { title: string; intro: string; hint: string; suggestions: string[] }
+> = {
+  user: {
+    title: "How can I help today?",
+    intro:
+      "Ask about an order or a refund, or raise a request. I'll ask you to confirm anything that changes your account.",
+    hint: "Ask about an order, a refund or our policy…",
+    suggestions: SUGGESTIONS(),
+  },
+  admin: {
+    title: "Vendor analysis",
+    intro:
+      "Ask me to review a vendor or compare them. I use the sales, customer, refund and rating data and tell you what I would decide. I can't change anything.",
+    hint: "Ask about a vendor, e.g. should we remove one…",
+    suggestions: [
+      "Compare all our vendors",
+      "Should we kick out Urban Thread Co.?",
+      "Review Kaveri Weaves: keep or remove?",
+      "Which vendor has the highest refund rate?",
+    ],
+  },
+};
+
+function SUGGESTIONS() {
+  return [
+    "Show me my recent orders",
+    "What is the status of my refunds?",
+    "Is my last order eligible for a refund?",
+    "What is your refund policy?",
+  ];
+}
 
 /** One conversation. With no props it is a blank new chat; the chat page passes a saved one to reopen it. */
 export function ChatPanel({
   threadId: initialThreadId,
   initialMessages = [],
   initialPending = null,
+  mode = "user",
 }: {
   threadId?: string;
   title?: string;
   initialMessages?: ThreadMessage[];
   initialPending?: PendingAction[] | null;
+  mode?: ChatMode;
 }) {
+  const copy = COPY[mode];
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(() =>
     initialMessages.map((m, i) => ({
       id: i + 1,
       from: m.role === "user" ? "you" : "assistant",
       text: m.content,
+      images: m.images,
     })),
   );
   const [draft, setDraft] = useState("");
   const [threadId, setThreadId] = useState(initialThreadId);
   const [busy, setBusy] = useState(false);
+  const [typingId, setTypingId] = useState<number | null>(null); // the reply being typed
+  const [status, setStatus] = useState<string | null>(null); // what the agent is doing, e.g. a tool call
   const [waiting, setWaiting] = useState<PendingAction[] | null>(
     initialPending,
   );
@@ -76,24 +120,111 @@ export function ChatPanel({
     setDraft("");
     add("you", message);
     setBusy(true);
-    const result = await sendMessage({ message, threadId });
-    setBusy(false);
+    setStatus(null);
 
-    if (!result.ok) {
-      if (result.code === "unauthorized") return router.push("/login");
-      return add("assistant", result.error, true);
+    // The assistant's bubble appears with its first words and is filled in as they stream.
+    const live: {
+      id: number | null;
+      typer: ReturnType<typeof createTyper> | null;
+    } = { id: null, typer: null };
+    const open = (): ReturnType<typeof createTyper> => {
+      if (live.typer) return live.typer;
+      const id = nextId.current++;
+      setMessages((m) => [...m, { id, from: "assistant", text: "" }]);
+      setTypingId(id);
+      setStatus(null);
+      const typer = createTyper((shown) =>
+        setMessages((m) =>
+          m.map((x) => (x.id === id ? { ...x, text: shown } : x)),
+        ),
+      );
+      Object.assign(live, { id, typer });
+      return typer;
+    };
+    const drop = () => {
+      live.typer?.stop();
+      const id = live.id;
+      Object.assign(live, { id: null, typer: null });
+      setTypingId(null);
+      setMessages((m) => m.filter((x) => x.id !== id));
+    };
+
+    let final: ChatResponse | null = null;
+    let failure: { status: number; detail: string } | null = null;
+    try {
+      const res = await fetch("/chat-stream", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message, threadId }),
+      });
+      if (!res.ok || !res.body) {
+        if (res.status === 401) return router.push("/login");
+        const body = await res.json().catch(() => null);
+        failure = {
+          status: res.status,
+          detail:
+            typeof body?.detail === "string"
+              ? body.detail
+              : "The assistant couldn't answer. Please try again.",
+        };
+      } else {
+        for await (const { event, data } of readEvents(res.body)) {
+          const d = data as Record<string, never>;
+          if (event === "meta") {
+            if (!threadId) {
+              // A new chat has an id now: put it in the address bar (no reload) so it can be bookmarked and reopened.
+              window.history.replaceState(null, "", `/chat/${d.thread_id}`);
+            }
+            setThreadId(d.thread_id);
+          } else if (event === "status") setStatus(d.label);
+          else if (event === "delta") open().push(d.text);
+          else if (event === "reset") drop();
+          else if (event === "done") final = data as ChatResponse;
+          else if (event === "error")
+            failure = { status: d.status, detail: d.detail };
+        }
+        if (!final && !failure)
+          failure = { status: 502, detail: "The connection was lost." };
+      }
+
+      if (final) {
+        const typer = open();
+        typer.set(final.reply);
+        await typer.finish();
+        const pictures = final.images ?? [];
+        if (pictures.length) {
+          // The pictures appear under the reply once it has been typed out.
+          setMessages((m) =>
+            m.map((x) => (x.id === live.id ? { ...x, images: pictures } : x)),
+          );
+        }
+        setThreadId(final.thread_id);
+        setWaiting(
+          final.status === "pending_approval" ? final.pending_approval : null,
+        );
+      }
+      if (failure) {
+        await live.typer?.finish();
+        add(
+          "assistant",
+          failure.status === 409
+            ? "The assistant is still working on your last message."
+            : failure.detail,
+          true,
+        );
+      }
+    } catch {
+      add(
+        "assistant",
+        "We can't reach the assistant right now. Please try again.",
+        true,
+      );
+    } finally {
+      live.typer?.stop();
+      setTypingId(null);
+      setStatus(null);
+      setBusy(false);
     }
-    if (!threadId) {
-      // A new chat now has an id: put it in the address bar (no reload) so it can be bookmarked and reopened.
-      window.history.replaceState(null, "", `/chat/${result.data.thread_id}`);
-    }
-    setThreadId(result.data.thread_id);
-    add("assistant", result.data.reply);
-    setWaiting(
-      result.data.status === "pending_approval"
-        ? result.data.pending_approval
-        : null,
-    );
     router.refresh(); // the sessions sidebar and pending list pick up the change
   }
 
@@ -131,15 +262,12 @@ export function ChatPanel({
             </span>
             <div className="space-y-1.5">
               <h2 className="text-xl font-semibold tracking-tight">
-                How can I help today?
+                {copy.title}
               </h2>
-              <p className="text-sm text-pretty text-subtle">
-                Ask about an order or a refund, or raise a request. I&apos;ll
-                ask you to confirm anything that changes your account.
-              </p>
+              <p className="text-sm text-pretty text-subtle">{copy.intro}</p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
+              {copy.suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -174,14 +302,19 @@ export function ChatPanel({
                     {m.text}
                   </p>
                 ) : (
-                  <Markdown text={m.text} />
+                  <div className={cn(m.id === typingId && "stream-caret")}>
+                    <Markdown text={m.text} />
+                  </div>
+                )}
+                {m.from === "assistant" && m.images && m.id !== typingId && (
+                  <ChatImages images={m.images} />
                 )}
               </div>
             </div>
           ))
         )}
 
-        {busy && (
+        {busy && typingId === null && (
           <div
             className="flex"
             role="status"
@@ -195,6 +328,9 @@ export function ChatPanel({
                   style={{ animationDelay: `${delay}ms` }}
                 />
               ))}
+              {status && (
+                <span className="ml-1.5 text-xs text-subtle">{status}…</span>
+              )}
             </div>
           </div>
         )}
@@ -244,7 +380,7 @@ export function ChatPanel({
             onKeyDown={onKeyDown}
             rows={1}
             maxLength={2000}
-            placeholder="Ask about an order, a refund or our policy…"
+            placeholder={copy.hint}
             className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] outline-none placeholder:text-faint [field-sizing:content]"
           />
           <Button

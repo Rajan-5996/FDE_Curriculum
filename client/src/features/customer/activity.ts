@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   refund_status: "Checked your refund status",
   search_policy: "Searched the return policy",
   create_ticket: "Raised a support ticket",
+  vendor_details: "Looked up the vendor",
 };
 
 export function activityLabel(tool: string): string {
@@ -21,6 +22,11 @@ const ADMIN_LABELS: Record<string, string> = {
   refund_status: "Checked their refund status",
   search_policy: "Searched the return policy",
   create_ticket: "Raised a support ticket",
+  vendor_details: "Looked up a vendor",
+  vendor_scorecard: "Reviewed a vendor's performance",
+  compare_vendors: "Compared the vendors",
+  vendor_products: "Looked up a vendor's products",
+  product_reviews: "Read product reviews",
 };
 
 export function adminActivityLabel(tool: string): string {
