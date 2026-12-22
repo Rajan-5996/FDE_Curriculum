@@ -10,6 +10,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 from module_10.agent.core.approvals import pending_requests
+from module_10.agent.core.output import ImageRef
 from module_10.api.chat import chat_repo
 from module_10.api.chat.chat_schema import PendingAction
 from module_10.db.session import SessionLocal
@@ -36,6 +37,7 @@ class ThreadSummary(BaseModel):
 class ThreadMessage(BaseModel):
     role: str  # "user" | "assistant"
     content: str
+    images: list[ImageRef] = []  # pictures shown with an assistant reply
 
 
 class ThreadDetail(BaseModel):
@@ -56,7 +58,7 @@ def _messages(values: dict) -> list[ThreadMessage]:
         if isinstance(m, HumanMessage) and _text(m):
             out.append(ThreadMessage(role="user", content=_text(m)))
         elif isinstance(m, AIMessage) and _text(m) and not m.tool_calls:
-            out.append(ThreadMessage(role="assistant", content=_text(m)))
+            out.append(ThreadMessage(role="assistant", content=_text(m), images=m.additional_kwargs.get("images", [])))
     return out
 
 

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ChatPanel } from "@/features/customer/chat-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getThread } from "@/lib/data";
-import { requireRole } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Chat · Refund Desk" };
 
@@ -21,7 +21,7 @@ export default function ThreadPage({
 }
 
 async function Thread({ params }: { params: Promise<{ threadId: string }> }) {
-  await requireRole("user");
+  const user = await requireSession();
   const { threadId } = await params;
   const thread = await getThread(threadId);
   if (!thread) notFound();
@@ -32,6 +32,7 @@ async function Thread({ params }: { params: Promise<{ threadId: string }> }) {
       title={thread.title}
       initialMessages={thread.messages}
       initialPending={thread.pending.length ? thread.pending : null}
+      mode={user.role}
     />
   );
 }

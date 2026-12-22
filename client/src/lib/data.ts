@@ -4,6 +4,9 @@ import { waitingFor } from "@/lib/format";
 import type {
   Activity,
   AdminActivity,
+  AdminVendor,
+  CustomerLineage,
+  VendorLineage,
   AdminOverview,
   Overview,
   PendingItem,
@@ -95,4 +98,36 @@ export async function getAdminOverview(): Promise<AdminOverviewView> {
       ago: waitingFor(a.created_at, now),
     })),
   };
+}
+
+/** One customer with their orders, products, vendors, refunds and tickets; null when there is no such customer. */
+export async function getCustomerLineage(
+  id: string,
+): Promise<CustomerLineage | null> {
+  const res = await backend(`/admin/customers/${encodeURIComponent(id)}`);
+  if (res.status === 404 || res.status === 422) return null;
+  if (!res.ok)
+    throw new Error(
+      `The API answered ${res.status} for /admin/customers/${id}`,
+    );
+  return res.json();
+}
+
+/** Every vendor with its sales and refund figures. */
+export async function getVendors(): Promise<AdminVendor[]> {
+  const res = await backend("/admin/vendors");
+  if (!res.ok)
+    throw new Error(`The API answered ${res.status} for /admin/vendors`);
+  return res.json();
+}
+
+/** One vendor with its products, the customers who bought them, and the orders and refunds; null when unknown. */
+export async function getVendorLineage(
+  id: string,
+): Promise<VendorLineage | null> {
+  const res = await backend(`/admin/vendors/${encodeURIComponent(id)}`);
+  if (res.status === 404 || res.status === 422) return null;
+  if (!res.ok)
+    throw new Error(`The API answered ${res.status} for /admin/vendors/${id}`);
+  return res.json();
 }

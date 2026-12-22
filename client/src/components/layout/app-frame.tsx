@@ -29,6 +29,7 @@ import {
   SunIcon,
   TicketIcon,
   UnpinIcon,
+  StoreIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
@@ -55,10 +56,12 @@ const CUSTOMER_NAV: NavSection[] = [
 ];
 
 const ADMIN_NAV: NavSection[] = [
-  { items: [{ href: "/dashboard", label: "Approvals", icon: <InboxIcon /> }] },
+  { items: [{ href: "/dashboard", label: "Overview", icon: <HomeIcon /> }] },
   {
     heading: "Operations",
     items: [
+      { href: "/chat", label: "Assistant", icon: <ChatIcon /> },
+      { href: "/admin/approvals", label: "Approvals", icon: <InboxIcon /> },
       {
         href: "/admin/refunds",
         label: "Refund requests",
@@ -71,6 +74,7 @@ const ADMIN_NAV: NavSection[] = [
     heading: "Directory",
     items: [
       { href: "/admin/customers", label: "Customers", icon: <UsersIcon /> },
+      { href: "/admin/vendors", label: "Vendors", icon: <StoreIcon /> },
     ],
   },
 ];
@@ -316,7 +320,7 @@ export function AppFrame({
           </button>
           <Brand className="px-1 lg:hidden" />
           <div className="ml-1 hidden min-w-0 md:block">
-            <Breadcrumbs role={user.role} />
+            <Breadcrumbs />
           </div>
 
           <div className="ml-auto flex items-center gap-1">

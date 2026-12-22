@@ -94,12 +94,13 @@ export function DataTable<T>({
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    // "#1334" is how an order is shown, so typing it with the # must find it too
+    const q = query.trim().toLowerCase().replace(/#/g, "");
     const active = tabs?.find((t) => t.value === tab);
     const kept = rows.filter(
       (r) =>
         (!active || active.test(r)) &&
-        (!q || searchText(r).toLowerCase().includes(q)),
+        (!q || searchText(r).toLowerCase().replace(/#/g, "").includes(q)),
     );
     const col = sort && columns.find((c) => c.id === sort.id);
     if (!col?.sort || !sort) return kept;

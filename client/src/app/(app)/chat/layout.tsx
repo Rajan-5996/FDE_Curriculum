@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { ChatSessions } from "@/features/customer/chat-sessions";
 import { getThreads } from "@/lib/data";
-import { requireRole } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 /**
  * Chat screens fill the page under the top bar. The saved sessions are a column beside the
@@ -20,6 +20,6 @@ export default function ChatLayout({ children }: { children: ReactNode }) {
 }
 
 async function Sessions() {
-  await requireRole("user");
+  await requireSession();
   return <ChatSessions threads={await getThreads()} />;
 }
