@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from module_10.agent.core.output import Status, Usage
+from module_10.agent.core.output import ImageRef, Status, Usage
 
 ID_PATTERN = r"^[A-Za-z0-9_-]+$"
 
@@ -35,4 +35,5 @@ class ChatResponse(BaseModel):
     ticket_id: str | None = None
     amount_inr: float | None = None
     usage: Usage
+    images: list[ImageRef] = []  # product pictures from the tools' results, for the UI to show with the reply
     pending_approval: list[PendingAction] = []

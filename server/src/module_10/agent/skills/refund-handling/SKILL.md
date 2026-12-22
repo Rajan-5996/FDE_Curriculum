@@ -15,6 +15,11 @@ metadata:
 - Never decide eligibility yourself. Use the script result.
 - The tools already know the logged-in customer. Never ask for a customer ID.
 
+## Cancel requests
+There is no tool to cancel an order. If the customer says "cancel" without an order ID, do not call any tool:
+ask which order, and say you can check whether it is eligible for a refund or return, or connect them to a
+human agent. Ask once, then stop.
+
 ## New refund request
 1. Get the order ID. If it is missing, ask for it and stop.
 2. Call `check_eligibility(order_id)`.
