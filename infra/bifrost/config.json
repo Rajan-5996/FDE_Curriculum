@@ -233,7 +233,7 @@
     "routing_rules": [
       {
         "name": "default-route",
-        "description": "Default: OpenRouter auto free router, then gemma-4-31b:free, glm-5.3:free, then local Qwen",
+        "description": "Default: gemma-4-31b:free, then glm-5.3:free, then the OpenRouter free router, then local Qwen",
         "enabled": true,
         "cel_expression": "true",
         "priority": 100,
@@ -241,13 +241,13 @@
         "targets": [
           {
             "provider": "openrouter",
-            "model": "openrouter/free",
+            "model": "google/gemma-4-31b-it:free",
             "weight": 1.0
           }
         ],
         "fallbacks": [
-          "openrouter/google/gemma-4-31b-it:free",
           "openrouter/z-ai/glm-5.3:free",
+          "openrouter/openrouter/free",
           "local-qwen/qwen"
         ]
       }

@@ -32,6 +32,7 @@ only the last `keep_recent_messages` stay word for word.
 """
 
 import asyncio
+import logging
 from typing import Any
 
 from deepagents import (
@@ -44,7 +45,7 @@ from deepagents import (
 from langgraph.config import get_stream_writer
 from langgraph.constants import TAG_NOSTREAM
 from langchain.agents.middleware import ClearToolUsesEdit, ContextEditingMiddleware
-from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 
@@ -55,6 +56,8 @@ from module_10.agent.core.state import AgentState
 from module_10.agent.core.token_relay import TokenRelay
 from module_10.agent.system_prompt import SYSTEM_PROMPT
 from module_10.config import BIFROST_API_KEY, BIFROST_URL
+
+logger = logging.getLogger(__name__)
 
 CONFIG = load_worker_config()
 
@@ -79,7 +82,11 @@ TOOL_RESULTS_KEPT = 3
 DENY_ALL_FILES = [FilesystemPermission(operations=["read", "write"], paths=["/**"], mode="deny")]
 CUSTOMER_HEADER = "x-mcp-customer-id"
 ROLE_HEADER = "x-mcp-role"
-FALLBACK_REPLY = "Sorry, I could not complete that. A human agent will follow up."
+FALLBACK_REPLY = "Sorry, I could not get an answer this time. Please send your message again."
+ANSWER_NOW = (
+    "Write the reply to the message now, in plain text, using only the tool results below. "
+    "You cannot call tools. Do not claim anything was done unless a result says so."
+)
 
 SUMMARY_SYSTEM = (
     "You compress a customer-support chat. Write a short factual summary, at most 120 words, of the "
@@ -231,11 +238,28 @@ def _usage(messages: list) -> dict:
     return total.model_dump()
 
 
+def _reply_in(turn: list) -> str:
+    """The model's answer for this turn ("" if it gave none).
+
+    Only text after the last tool result counts, and not text sent along with a tool call: that is an
+    announcement ("I'll start by pulling..."), not the answer. Earlier turns never count.
+    """
+    for m in reversed(turn):
+        if isinstance(m, ToolMessage):
+            break
+        if isinstance(m, AIMessage) and not m.tool_calls and (text := _text(m).strip()):
+            return text
+    return ""
+
+
 def _output(result: dict, intent: str) -> WorkerOutput:
     """The last thing the agent said is the reply; this turn's tool calls give the rest."""
-    last = next((m for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m).strip()), None)
     turn = result["messages"][_turn_start(result["messages"]) :]
-    return outcome_from(turn, _text(last).strip() if last else FALLBACK_REPLY, intent)
+    reply = _reply_in(turn)
+    output = outcome_from(turn, reply or FALLBACK_REPLY, intent)
+    if not reply:
+        output.status = "needs_human"
+    return output
 
 
 def _turn_start(messages: list) -> int:
@@ -261,9 +285,42 @@ async def _run_agent(agent, payload: dict, config: dict) -> dict:
     return final
 
 
+async def _answer_again(system_prompt: str, result: dict) -> None:
+    """Some models return nothing after a tool call. Ask once more for the text of the reply only.
+
+    No tools are offered, so nothing (a refund, a ticket) can run a second time.
+    """
+    messages = result["messages"]
+    turn = messages[_turn_start(messages) :]
+    if _reply_in(turn) or getattr(turn[-1], "tool_calls", None):
+        return  # there is a reply, or the run is waiting on a tool call
+    results = "\n".join(f"{m.name}: {_text(m)}" for m in turn if isinstance(m, ToolMessage))
+    prompt = [
+        ("system", system_prompt),
+        *((("user" if isinstance(m, HumanMessage) else "assistant"), _text(m)) for m in messages[: -len(turn)] if _text(m)),
+        ("user", f"{_text(turn[0])}\n\n{ANSWER_NOW}\n\nTool results:\n{results or 'none'}"),
+    ]
+    logger.warning("model returned an empty reply; asking again")
+    write, relay, reply = get_stream_writer(), TokenRelay(), None
+    write(("status", {"tool": "retry", "label": "The model returned nothing, asking again"}))
+    try:
+        async for chunk in model.astream(prompt):
+            reply = chunk if reply is None else reply + chunk
+            for event in relay.feed(chunk):
+                write(event)
+    except Exception:
+        logger.exception("second attempt at a reply failed")
+        return
+    if reply is not None:
+        messages.append(reply)
+    if reply is None or not _text(reply).strip():
+        logger.warning("model returned an empty reply twice")
+
+
 async def worker(state: AgentState) -> dict:
     tools = await _tools_for(state.get("tools", []))
-    agent = _get_agent(state["intent"], _system_prompt(state), tools)
+    system_prompt = _system_prompt(state)
+    agent = _get_agent(state["intent"], system_prompt, tools)
     result = await _run_agent(
         agent,
         {"messages": [*_context(state), ("user", state["user_message"])]},
@@ -272,6 +329,7 @@ async def worker(state: AgentState) -> dict:
             "recursion_limit": CONFIG.recursion_limit,
         },
     )
+    await _answer_again(system_prompt, result)
     output = _output(result, state["intent"])
     update = {
         "reply": output.reply,

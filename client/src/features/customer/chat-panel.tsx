@@ -31,7 +31,54 @@ type Message = {
   text: string;
   images?: ChatImage[];
   error?: boolean;
+  trace?: Trace;
 };
+
+/** What the stream did for one reply, in milliseconds since the message was sent. Not saved with the chat. */
+type Trace = {
+  steps: { at: number; label: string }[];
+  total: number;
+};
+
+const now = () => performance.now();
+
+// The panel is rebuilt from the saved chat after a reply (router.refresh), and timings are not saved there.
+// They are kept here for as long as the tab is open; a full page reload clears them.
+const traces = new Map<string, Trace>();
+const traceKey = (threadId: string | undefined, reply: string) =>
+  `${threadId}\n${reply}`;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+
+function TraceView({ trace }: { trace: Trace }) {
+  return (
+    <div className="mt-2 border-t border-line pt-2 text-xs text-subtle tabular-nums">
+      <p className="font-medium">Total {seconds(trace.total)}</p>
+      <ol className="mt-1 space-y-0.5">
+        {trace.steps.map((s, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="w-12 shrink-0 text-right">{seconds(s.at)}</span>
+            <span className="min-w-0 break-words">{s.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Counts up while a reply is on its way. */
+function Elapsed() {
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const timer = setInterval(() => setMs(performance.now() - start), 100);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span className="ml-1.5 text-xs text-subtle tabular-nums">
+      {seconds(ms)}
+    </span>
+  );
+}
 
 export type ChatMode = "user" | "admin";
 
@@ -91,6 +138,10 @@ export function ChatPanel({
       from: m.role === "user" ? "you" : "assistant",
       text: m.content,
       images: m.images,
+      trace:
+        m.role === "user"
+          ? undefined
+          : traces.get(traceKey(initialThreadId, m.content)),
     })),
   );
   const [draft, setDraft] = useState("");
@@ -149,6 +200,13 @@ export function ChatPanel({
       setMessages((m) => m.filter((x) => x.id !== id));
     };
 
+    const started = now();
+    const trace: Trace = { steps: [], total: 0 };
+    const step = (label: string) =>
+      trace.steps.push({ at: now() - started, label });
+    let shownText = ""; // what is on screen now, kept so a discarded draft can still be listed
+    let replyId: number | null = null;
+
     let final: ChatResponse | null = null;
     let failure: { status: number; detail: string } | null = null;
     try {
@@ -171,24 +229,39 @@ export function ChatPanel({
         for await (const { event, data } of readEvents(res.body)) {
           const d = data as Record<string, never>;
           if (event === "meta") {
+            step("Connected to the assistant");
             if (!threadId) {
               // A new chat has an id now: put it in the address bar (no reload) so it can be bookmarked and reopened.
               window.history.replaceState(null, "", `/chat/${d.thread_id}`);
             }
             setThreadId(d.thread_id);
-          } else if (event === "status") setStatus(d.label);
-          else if (event === "delta") open().push(d.text);
-          else if (event === "reset") drop();
-          else if (event === "done") final = data as ChatResponse;
-          else if (event === "error")
+          } else if (event === "status") {
+            step(d.label);
+            setStatus(d.label);
+          } else if (event === "delta") {
+            if (!shownText) step("First words arrived");
+            shownText += d.text;
+            open().push(d.text);
+          } else if (event === "reset") {
+            step(`Draft replaced: "${shownText}"`);
+            shownText = "";
+            drop();
+          } else if (event === "done") {
+            step("Answer complete");
+            final = data as ChatResponse;
+          } else if (event === "error") {
+            step(`Failed: ${d.detail}`);
             failure = { status: d.status, detail: d.detail };
+          }
         }
         if (!final && !failure)
           failure = { status: 502, detail: "The connection was lost." };
       }
 
+      trace.total = now() - started; // the server's time, not the typing effect
       if (final) {
         const typer = open();
+        replyId = live.id;
         typer.set(final.reply);
         await typer.finish();
         const pictures = final.images ?? [];
@@ -205,6 +278,7 @@ export function ChatPanel({
       }
       if (failure) {
         await live.typer?.finish();
+        replyId = nextId.current;
         add(
           "assistant",
           failure.status === 409
@@ -212,6 +286,11 @@ export function ChatPanel({
             : failure.detail,
           true,
         );
+      }
+      if (final) traces.set(traceKey(final.thread_id, final.reply), trace);
+      if (replyId !== null) {
+        const id = replyId;
+        setMessages((m) => m.map((x) => (x.id === id ? { ...x, trace } : x)));
       }
     } catch {
       add(
@@ -309,6 +388,7 @@ export function ChatPanel({
                 {m.from === "assistant" && m.images && m.id !== typingId && (
                   <ChatImages images={m.images} />
                 )}
+                {m.trace && <TraceView trace={m.trace} />}
               </div>
             </div>
           ))
@@ -331,6 +411,7 @@ export function ChatPanel({
               {status && (
                 <span className="ml-1.5 text-xs text-subtle">{status}…</span>
               )}
+              <Elapsed />
             </div>
           </div>
         )}
